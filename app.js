@@ -1,0 +1,692 @@
+import { STRINGS } from './js/i18n.js';
+import { AIRPORTS, FIRS, findAirport, listCountries, searchAirports, searchFirs } from './js/airports-db.js';
+import { NOTAM_CATEGORIES, interpretNotam } from './js/notam-parser.js';
+import {
+  DEMO_NOTAMS,
+  fetchAirportNotams,
+  fetchCountryNotams,
+  fetchFirNotams,
+  getProviderStatuses,
+  utcNowString
+} from './js/api-client.js';
+import {
+  addRecentSearch,
+  clearAllCache,
+  deleteFavorite,
+  getFavorites,
+  getRecentBriefings,
+  getRecentSearches,
+  getSettings,
+  saveSettings,
+  toggleFavorite
+} from './js/storage.js';
+import { renderNotamMap } from './js/map.js';
+
+const CARD_CLASSES = ['card-purple', 'card-cream', 'card-green', 'card-turquoise'];
+function cardClassAt(index) {
+  return CARD_CLASSES[((index % 4) + 4) % 4];
+}
+
+const state = {
+  page: 'home',
+  lang: getSettings().lang || 'en',
+  homeQuery: '',
+  airportQuery: 'OMDB',
+  airportResult: null,
+  firQuery: 'OMAE',
+  firResult: null,
+  selectedCountry: 'United Arab Emirates',
+  countryResult: null,
+  selectedCategories: new Set(),
+  selectedValidities: new Set(['ACTIVE', 'FUTURE']),
+  filtersExpanded: false,
+  routeDep: 'OIIE',
+  routeDest: 'OMDB',
+  routeAlt: 'OMAA',
+  routeFirs: 'OIIX, OMAE',
+  routePlannedDep: new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC',
+  routeResult: null,
+  mapRegionPreset: 'ME_EU',
+  selectedMapNotam: null
+};
+
+let deferredInstallPrompt = null;
+
+function t() {
+  return STRINGS[state.lang] || STRINGS.en;
+}
+
+function applyLanguageDirection() {
+  document.documentElement.lang = state.lang;
+  document.documentElement.dir = state.lang === 'fa' ? 'rtl' : 'ltr';
+  document.getElementById('app-subtitle').textContent = t().subtitle;
+  document.getElementById('demo-banner').textContent = t().demoBanner;
+  document.getElementById('disclaimer-box').textContent = t().disclaimer;
+
+  Object.entries(t().nav).forEach(([key, label]) => {
+    const btn = document.getElementById(`nav-${key}`);
+    if (btn) btn.textContent = label;
+  });
+}
+
+function updateUtcClock() {
+  const now = new Date();
+  const s = getSettings();
+  const timeEl = document.getElementById('utc-time');
+  const dateEl = document.getElementById('utc-date');
+  const timeStr = s.showUtcSeconds !== false ? now.toISOString().slice(11, 19) : now.toISOString().slice(11, 16);
+  if (timeEl) timeEl.textContent = `${timeStr} UTC`;
+  if (dateEl) dateEl.textContent = now.toUTCString().slice(0, 16).toUpperCase();
+}
+
+function renderNotamCardHtml(n, cardIndex = 0) {
+  const interp = interpretNotam(n);
+  const what = state.lang === 'fa' ? interp.whatFa : interp.whatEn;
+  const where = state.lang === 'fa' ? interp.whereFa : interp.whereEn;
+  const fac = state.lang === 'fa' ? interp.facilityFa : interp.facilityEn;
+  const impact = state.lang === 'fa' ? interp.impactFa : interp.impactEn;
+
+  const snowBlock = n.snowtam ? `
+    <div class="snowtam-box ltr-isolated">
+      <strong>${t().labels.snowtamDetails}</strong><br/>
+      RWY: ${n.snowtam.runwayId} | RWYCC: ${n.snowtam.rwycc || 'Not Reported'}<br/>
+      Condition: ${n.snowtam.conditionDescription}<br/>
+      Contaminant: ${n.snowtam.contaminantType || 'NR'} | Coverage: ${n.snowtam.coveragePercent || 'NR'} | Depth: ${n.snowtam.depthMm || 'NR'}<br/>
+      Braking: ${n.snowtam.brakingAction || 'NR'}
+    </div>` : '';
+
+  const ashBlock = n.ashtam ? `
+    <div class="ashtam-box ltr-isolated">
+      <strong>${t().labels.ashtamDetails}</strong><br/>
+      Volcano: ${n.ashtam.volcanoName} | Alert: ${n.ashtam.alertLevel}<br/>
+      Affected FIR: ${n.ashtam.affectedFir} | Levels: ${n.ashtam.flightLevels}<br/>
+      Ash Cloud: ${n.ashtam.ashCloudInfo}
+    </div>` : '';
+
+  return `
+    <article class="notam-card ${cardClassAt(cardIndex)}">
+      <div class="notam-header">
+        <div class="notam-id-group ltr-isolated">
+          <span class="sev-dot sev-${n.severity}"></span>
+          <strong>${n.id}</strong>
+          ${n.qCode ? `<span class="chip">${n.qCode}</span>` : ''}
+        </div>
+        <span class="badge badge-${n.severity}">${n.validity}</span>
+      </div>
+      <div class="meta-strip ltr-isolated">
+        <span>LOC: <strong>${n.locationIndicator}</strong></span>
+        <span>FIR: <strong>${n.fir}</strong></span>
+        <span>SERIES: <strong>${n.series}/${n.number}</strong></span>
+        <span>TRAFFIC: <strong>${n.trafficType || '-'}</strong></span>
+        <span>PURPOSE: <strong>${n.purpose || '-'}</strong></span>
+        <span>SCOPE: <strong>${n.scope || '-'}</strong></span>
+        <span>LIMITS: <strong>${n.lowerLimit || '---'}-${n.upperLimit || '---'}</strong></span>
+        ${n.coordinatesRaw ? `<span>COORD: <strong>${n.coordinatesRaw} / ${n.radiusNm || '-'}NM</strong></span>` : ''}
+      </div>
+      <div class="ltr-isolated" style="font-size:0.8rem; margin-bottom:6px;">
+        <strong>${n.effectiveStartUtc}</strong> &rarr; <strong>${n.effectiveEndUtc}</strong>
+        ${n.isEstimatedEnd ? '<span> (EST)</span>' : ''}
+        ${n.isPermanent ? '<span> (PERM)</span>' : ''}
+        ${n.schedule ? `<div style="color:var(--orange-fg);">SCHED D): ${n.schedule}</div>` : ''}
+        ${n.cancelsId ? `<div style="color:var(--gray-fg);">CANCELS: ${n.cancelsId}</div>` : ''}
+      </div>
+      ${snowBlock}
+      ${ashBlock}
+      <div class="interp-box">
+        <strong>${t().labels.interpretation}:</strong>
+        ${interp.reliable ? `
+          <div style="font-weight:600;">${what}</div>
+          <div>&bull; ${where}</div>
+          <div>&bull; ${fac}</div>
+          <div style="font-size:0.8rem; color:var(--turquoise-dark); margin-top:4px;">&bull; ${impact}</div>
+        ` : `<div>${what}</div>`}
+      </div>
+      <details open>
+        <summary style="cursor:pointer; font-weight:600; color:var(--turquoise-dark); font-size:0.84rem; display:flex; justify-content:space-between; align-items:center;">
+          <span>${t().labels.originalNotam}</span>
+          <button type="button" class="btn btn-outline btn-sm copy-raw-btn" data-raw="${encodeURIComponent(n.originalText)}">${t().labels.copyRaw}</button>
+        </summary>
+        <pre class="raw-notam ltr-isolated">${n.originalText}</pre>
+      </details>
+      <div class="notam-footer">
+        <span>${t().labels.source}: ${n.source}</span>
+        <span class="ltr-isolated">${t().labels.retrieved}: ${n.retrievalTimestampUtc || utcNowString()}</span>
+      </div>
+    </article>
+  `;
+}
+
+function renderFilterBox(cardIndex = 2) {
+  const chips = NOTAM_CATEGORIES.map((c) => {
+    const active = state.selectedCategories.has(c.id) ? 'active' : '';
+    return `<button class="chip ${active}" data-cat="${c.id}">${state.lang === 'fa' ? c.fa : c.en}</button>`;
+  }).join('');
+  const vals = ['ACTIVE', 'FUTURE', 'CANCELLED', 'EXPIRED'].map((v) => {
+    const active = state.selectedValidities.has(v) ? 'active' : '';
+    return `<button class="chip ${active}" data-val="${v}">${v}</button>`;
+  }).join('');
+
+  return `
+    <div class="card ${cardClassAt(cardIndex)}">
+      <div style="display:flex; justify-content:space-between; align-items:center;">
+        <h3 style="margin:0;">${t().labels.filters} ${state.selectedCategories.size ? `(${state.selectedCategories.size})` : ''}</h3>
+        <div style="display:flex; gap:6px;">
+          ${state.selectedCategories.size ? `<button id="clear-filters-btn" class="btn btn-outline btn-sm">${t().labels.clearFilters}</button>` : ''}
+          <button id="toggle-filters-btn" class="btn btn-outline btn-sm">${state.filtersExpanded ? '&#9650;' : '&#9660;'}</button>
+        </div>
+      </div>
+      <div class="chip-row">${vals}</div>
+      ${state.filtersExpanded ? `<div class="chip-row" style="margin-top:10px;">${chips}</div>` : ''}
+    </div>
+  `;
+}
+
+function filterList(items) {
+  return items.filter((n) => {
+    const valOk = state.selectedValidities.has(n.validity);
+    const catOk = state.selectedCategories.size === 0 || (n.categories || []).some((c) => state.selectedCategories.has(c));
+    return valOk && catOk;
+  });
+}
+
+function bindCopyHandlers() {
+  document.querySelectorAll('.copy-raw-btn').forEach((btn) => {
+    btn.onclick = async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const raw = decodeURIComponent(btn.dataset.raw || '');
+      try { await navigator.clipboard.writeText(raw); } catch { /* ignore */ }
+      btn.textContent = t().labels.copied;
+    };
+  });
+}
+
+async function renderPage() {
+  const root = document.getElementById('page-container');
+  document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.page === state.page));
+
+  if (state.page === 'home') {
+    const favs = getFavorites();
+    const recents = getRecentSearches();
+    const briefings = getRecentBriefings();
+    const activeDemo = DEMO_NOTAMS.filter((x) => x.validity === 'ACTIVE');
+    const crit = activeDemo.filter((x) => x.severity === 'CRITICAL').length;
+    const caut = activeDemo.filter((x) => x.severity === 'CAUTION').length;
+    const adv = activeDemo.filter((x) => x.severity === 'ADVISORY').length;
+    const snowAsh = activeDemo.filter((x) => (x.categories || []).some((c) => c === 'SNOWTAM' || c === 'ASHTAM')).length;
+
+    const apSuggestions = state.homeQuery.trim() ? searchAirports(state.homeQuery).slice(0, 5) : [];
+    const firSuggestions = state.homeQuery.trim() ? searchFirs(state.homeQuery).slice(0, 3) : [];
+
+    root.innerHTML = `
+      <!-- Card 1: Purple -->
+      <div class="card card-purple">
+        <div class="search-row">
+          <input id="home-search-input" class="input" value="${state.homeQuery}" placeholder="${t().labels.searchPlaceholder}" />
+          <button id="home-search-btn" class="btn">${t().labels.fetchBtn}</button>
+        </div>
+        <div id="home-suggestions" class="suggest-list">
+          ${apSuggestions.map((a) => `
+            <button class="suggest-item quick-icao" data-icao="${a.icao}">
+              <span><strong class="ltr-isolated">${a.icao} — ${a.name}</strong><br/><small>${a.city}, ${a.country} &bull; FIR ${a.fir}</small></span>
+              <span>&#9992;</span>
+            </button>`).join('')}
+          ${firSuggestions.map((f) => `
+            <button class="suggest-item quick-fir" data-fir="${f.icao}">
+              <span><strong class="ltr-isolated">FIR ${f.icao} — ${f.name}</strong><br/><small>${f.country}</small></span>
+              <span>&#128225;</span>
+            </button>`).join('')}
+        </div>
+        <div style="font-size:0.78rem; color:var(--slate-text); margin-top:8px;">${t().labels.quickLookup}</div>
+        <div class="chip-row">
+          ${['OIIE', 'OIII', 'OISS', 'OIMM', 'OMDB', 'OMAA', 'EGLL', 'KJFK', 'EDDF', 'LFPG', 'WSSS', 'RJTT'].map((c) => `<button class="chip quick-icao" data-icao="${c}">${c}</button>`).join('')}
+        </div>
+      </div>
+
+      <!-- Card 2: Cream -->
+      <div class="card card-cream">
+        <h3>${t().labels.activeWarnings}</h3>
+        <div class="summary-grid">
+          <div class="summary-box badge-CRITICAL"><div class="summary-num">${crit}</div><div>${state.lang === 'fa' ? 'بحرانی' : 'Critical'}</div></div>
+          <div class="summary-box badge-CAUTION"><div class="summary-num">${caut}</div><div>${state.lang === 'fa' ? 'هشدار' : 'Caution'}</div></div>
+          <div class="summary-box badge-ADVISORY"><div class="summary-num">${adv}</div><div>${state.lang === 'fa' ? 'آگاهی' : 'Advisory'}</div></div>
+          <div class="summary-box card-turquoise"><div class="summary-num">${snowAsh}</div><div>SNOW/ASH</div></div>
+        </div>
+      </div>
+
+      <!-- Card 3: Gentle Green -->
+      <div class="card card-green">
+        <h3>${t().labels.quickAccess}</h3>
+        <div class="chip-row">
+          ${['airport', 'fir', 'country', 'route', 'map', 'favorites', 'settings'].map((p) => `<button class="chip quick-nav" data-page="${p}">${t().nav[p]}</button>`).join('')}
+        </div>
+      </div>
+
+      <!-- Card 4: Turquoise Blue -->
+      <div class="card card-turquoise">
+        <h3>${t().labels.favorites}</h3>
+        <div class="chip-row">
+          ${favs.length ? favs.map((f) => `<button class="chip fav-open" data-type="${f.type}" data-title="${f.title}">${f.title}</button>`).join('') : `<span>${t().labels.noResults}</span>`}
+        </div>
+      </div>
+
+      <!-- Card 5: Repeats Purple -->
+      ${(recents.length || briefings.length) ? `
+      <div class="card card-purple">
+        <h3>${t().labels.recentSearches} &amp; ${t().labels.recentBriefings}</h3>
+        <div class="chip-row">${recents.map((r) => `<button class="chip quick-icao" data-icao="${r.icao}">${r.icao}</button>`).join('')}</div>
+        <div style="margin-top:8px; font-size:0.82rem;">
+          ${briefings.slice(0, 4).map((b) => `<div style="padding:4px 0;"><strong>${b.title}</strong> — <span class="ltr-isolated">${b.retrievalTimestampUtc}</span></div>`).join('')}
+        </div>
+      </div>` : ''}
+    `;
+
+    const inp = document.getElementById('home-search-input');
+    inp.oninput = (e) => {
+      state.homeQuery = e.target.value;
+      renderPage();
+      const el = document.getElementById('home-search-input');
+      if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); }
+    };
+    document.getElementById('home-search-btn').onclick = () => openAirport(state.homeQuery || 'OMDB');
+    root.querySelectorAll('.quick-icao').forEach((b) => b.onclick = () => openAirport(b.dataset.icao));
+    root.querySelectorAll('.quick-fir').forEach((b) => b.onclick = () => openFir(b.dataset.fir));
+    root.querySelectorAll('.quick-nav').forEach((b) => b.onclick = () => { state.page = b.dataset.page; renderPage(); });
+    root.querySelectorAll('.fav-open').forEach((b) => b.onclick = () => {
+      if (b.dataset.type === 'FIR') openFir(b.dataset.title);
+      else if (b.dataset.type === 'ROUTE') { state.page = 'route'; renderPage(); }
+      else openAirport(b.dataset.title);
+    });
+  } else if (state.page === 'airport') {
+    if (!state.airportResult) state.airportResult = await fetchAirportNotams(state.airportQuery);
+    const res = state.airportResult;
+    const filtered = filterList(res.notams || []);
+    const isFav = getFavorites().some((f) => f.key === `AIRPORT:${res.queryTarget}`);
+    const suggestions = (state.airportQuery.trim() && state.airportQuery.trim().toUpperCase() !== res.queryTarget)
+      ? searchAirports(state.airportQuery).slice(0, 5) : [];
+
+    root.innerHTML = `
+      <div class="card card-purple">
+        <h3>${t().nav.airport}</h3>
+        <div class="search-row">
+          <input id="ap-input" class="input" value="${state.airportQuery}" placeholder="${t().labels.searchPlaceholder}" />
+          <button id="ap-btn" class="btn">${t().labels.fetchBtn}</button>
+        </div>
+        ${suggestions.length ? `
+          <div class="suggest-list">
+            ${suggestions.map((a) => `<button class="suggest-item quick-icao" data-icao="${a.icao}"><span class="ltr-isolated">${a.icao} (${a.iata || '---'}) — ${a.name}</span><span>${a.country}</span></button>`).join('')}
+          </div>` : ''}
+        <div class="chip-row">
+          ${['OIIE', 'OIII', 'OISS', 'OIMM', 'OMDB', 'OMAA', 'EGLL', 'KJFK', 'EDDF', 'LFPG', 'WSSS', 'RJTT'].map((c) => `<button class="chip quick-icao" data-icao="${c}">${c}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="card card-cream" style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div class="ltr-isolated"><strong>${res.title}</strong></div>
+          <div style="font-size:0.85rem; color:var(--slate-text);">${res.subtitle}</div>
+          <div class="ltr-isolated" style="font-size:0.78rem; margin-top:4px;">${t().labels.retrieved}: ${res.retrievalTimestampUtc} &bull; ${res.source}</div>
+        </div>
+        <button id="ap-fav" class="btn btn-outline">${isFav ? '&#9733;' : '&#9734;'}</button>
+      </div>
+
+      ${res.iranDisconnected ? `<div class="banner banner-iran">${t().iranNotConnected}</div>` : ''}
+      ${renderFilterBox(2)}
+      <div>${filtered.length ? filtered.map((n, i) => renderNotamCardHtml(n, i + 3)).join('') : (!res.iranDisconnected ? `<div class="card card-turquoise">${t().labels.noResults}</div>` : '')}</div>
+    `;
+
+    document.getElementById('ap-input').oninput = (e) => { state.airportQuery = e.target.value; };
+    document.getElementById('ap-btn').onclick = () => openAirport(document.getElementById('ap-input').value);
+    document.getElementById('ap-fav').onclick = () => { toggleFavorite({ key: `AIRPORT:${res.queryTarget}`, type: 'AIRPORT', title: res.queryTarget }); renderPage(); };
+    root.querySelectorAll('.quick-icao').forEach((b) => b.onclick = () => openAirport(b.dataset.icao));
+    bindFilterHandlers();
+    bindCopyHandlers();
+  } else if (state.page === 'fir') {
+    if (!state.firResult) state.firResult = await fetchFirNotams(state.firQuery);
+    const res = state.firResult;
+    const filtered = filterList(res.notams || []);
+    const isFav = getFavorites().some((f) => f.key === `FIR:${res.queryTarget}`);
+
+    root.innerHTML = `
+      <div class="card card-purple">
+        <h3>${t().nav.fir}</h3>
+        <div class="search-row">
+          <input id="fir-input" class="input" value="${state.firQuery}" />
+          <button id="fir-btn" class="btn">${t().labels.fetchBtn}</button>
+        </div>
+        <div class="chip-row">
+          ${['OIIX', 'OMAE', 'ORBB', 'LTAA', 'EDGG', 'EGTT', 'KZNY', 'LFFF', 'WSJC', 'RJJJ'].map((f) => `<button class="chip quick-fir" data-fir="${f}">${f}</button>`).join('')}
+        </div>
+      </div>
+
+      <div class="card card-cream" style="display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <strong class="ltr-isolated">${res.title}</strong>
+          <div style="font-size:0.85rem; color:var(--slate-text);">${res.subtitle}</div>
+          <div class="ltr-isolated" style="font-size:0.78rem; margin-top:4px;">${t().labels.retrieved}: ${res.retrievalTimestampUtc}</div>
+        </div>
+        <button id="fir-fav" class="btn btn-outline">${isFav ? '&#9733;' : '&#9734;'}</button>
+      </div>
+
+      ${res.iranDisconnected ? `<div class="banner banner-iran">${t().iranNotConnected}</div>` : ''}
+      ${renderFilterBox(2)}
+      <div>${filtered.map((n, i) => renderNotamCardHtml(n, i + 3)).join('')}</div>
+    `;
+    document.getElementById('fir-btn').onclick = () => openFir(document.getElementById('fir-input').value);
+    document.getElementById('fir-fav').onclick = () => { toggleFavorite({ key: `FIR:${res.queryTarget}`, type: 'FIR', title: res.queryTarget }); renderPage(); };
+    root.querySelectorAll('.quick-fir').forEach((b) => b.onclick = () => openFir(b.dataset.fir));
+    bindFilterHandlers();
+    bindCopyHandlers();
+  } else if (state.page === 'country') {
+    const countries = listCountries();
+    if (!state.countryResult || state.countryResult.queryTarget !== state.selectedCountry) {
+      state.countryResult = await fetchCountryNotams(state.selectedCountry);
+    }
+    const res = state.countryResult;
+    const aps = AIRPORTS.filter((a) => a.country === state.selectedCountry);
+    const firs = FIRS.filter((f) => f.country === state.selectedCountry);
+
+    root.innerHTML = `
+      <div class="card card-purple">
+        <h3>${t().nav.country}</h3>
+        <div class="chip-row">
+          ${countries.map((c) => `<button class="chip ${c.en === state.selectedCountry ? 'active' : ''} country-chip" data-country="${c.en}">${state.lang === 'fa' ? c.fa : c.en}</button>`).join('')}
+        </div>
+        ${firs.length ? `<div class="chip-row" style="margin-top:10px;">${firs.map((f) => `<button class="chip quick-fir" data-fir="${f.icao}">FIR ${f.icao}</button>`).join('')}</div>` : ''}
+        <div class="chip-row" style="margin-top:8px;">
+          ${aps.map((a) => `<button class="chip quick-icao" data-icao="${a.icao}">${a.icao} (${state.lang === 'fa' ? a.cityFa : a.city})</button>`).join('')}
+        </div>
+      </div>
+
+      ${res.iranDisconnected ? `<div class="banner banner-iran">${t().iranNotConnected}</div>` : (res.notams || []).map((n, i) => renderNotamCardHtml(n, i + 1)).join('')}
+    `;
+    root.querySelectorAll('.country-chip').forEach((b) => b.onclick = async () => {
+      state.selectedCountry = b.dataset.country;
+      state.countryResult = await fetchCountryNotams(state.selectedCountry);
+      renderPage();
+    });
+    root.querySelectorAll('.quick-icao').forEach((b) => b.onclick = () => openAirport(b.dataset.icao));
+    root.querySelectorAll('.quick-fir').forEach((b) => b.onclick = () => openFir(b.dataset.fir));
+    bindCopyHandlers();
+  } else if (state.page === 'route') {
+    const rb = state.routeResult;
+    root.innerHTML = `
+      <div class="card card-purple">
+        <h3>${t().nav.route}</h3>
+        <div class="form-grid">
+          <div><label class="field-label">${t().labels.departure}</label><input id="r-dep" class="input" value="${state.routeDep}" /></div>
+          <div><label class="field-label">${t().labels.destination}</label><input id="r-dest" class="input" value="${state.routeDest}" /></div>
+          <div><label class="field-label">${t().labels.alternate}</label><input id="r-alt" class="input" value="${state.routeAlt}" /></div>
+          <div><label class="field-label">${t().labels.firs}</label><input id="r-firs" class="input" value="${state.routeFirs}" /></div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <label class="field-label">${t().labels.plannedDep}</label>
+          <input id="r-planned" class="input" style="width:100%;" value="${state.routePlannedDep}" />
+        </div>
+        <div class="search-row">
+          <button id="r-gen" class="btn">${t().labels.generateBriefing}</button>
+          <button id="r-save" class="btn btn-outline">${t().labels.saveRoute}</button>
+        </div>
+      </div>
+      ${rb ? `
+        <div class="banner banner-iran">
+          <strong>${t().labels.incompleteCoverage}:</strong>
+          <div class="ltr-isolated" style="margin:4px 0;">${state.routeDep} &rarr; ${state.routeDest}${state.routeAlt ? ` (ALT: ${state.routeAlt})` : ''} &bull; FIRs: ${state.routeFirs}</div>
+          ${rb.warnings.map((w) => `<div>&bull; ${w}</div>`).join('')}
+        </div>
+        <div class="card card-cream"><h3>1. ${t().labels.departure} (${rb.dep.queryTarget})</h3>${rb.dep.notams.map((n, i) => renderNotamCardHtml(n, i + 1)).join('') || t().labels.noResults}</div>
+        <div class="card card-green"><h3>2. ${t().labels.firs}</h3>${rb.enroute.map((n, i) => renderNotamCardHtml(n, i + 2)).join('') || t().labels.noResults}</div>
+        <div class="card card-turquoise"><h3>3. ${t().labels.destination} (${rb.dest.queryTarget})</h3>${rb.dest.notams.map((n, i) => renderNotamCardHtml(n, i + 3)).join('') || t().labels.noResults}</div>
+        <div class="card card-purple"><h3>4. ${t().labels.alternate} (${rb.alt ? rb.alt.queryTarget : '-'})</h3>${rb.alt ? (rb.alt.notams.map((n, i) => renderNotamCardHtml(n, i)).join('') || t().labels.noResults) : t().labels.noResults}</div>
+      ` : ''}
+    `;
+    document.getElementById('r-gen').onclick = async () => {
+      state.routeDep = document.getElementById('r-dep').value.trim().toUpperCase();
+      state.routeDest = document.getElementById('r-dest').value.trim().toUpperCase();
+      state.routeAlt = document.getElementById('r-alt').value.trim().toUpperCase();
+      state.routeFirs = document.getElementById('r-firs').value.trim().toUpperCase();
+      state.routePlannedDep = document.getElementById('r-planned').value.trim();
+      const dep = await fetchAirportNotams(state.routeDep);
+      const dest = await fetchAirportNotams(state.routeDest);
+      const alt = state.routeAlt ? await fetchAirportNotams(state.routeAlt) : null;
+      const firList = state.routeFirs.split(/[,\s]+/).filter(Boolean);
+      const enroute = [];
+      const warnings = [];
+      if (dep.iranDisconnected) warnings.push(`Departure ${state.routeDep}: ${t().iranNotConnected}`);
+      if (dest.iranDisconnected) warnings.push(`Destination ${state.routeDest}: ${t().iranNotConnected}`);
+      for (const f of firList) {
+        const fr = await fetchFirNotams(f);
+        if (fr.iranDisconnected) warnings.push(`FIR ${f}: ${t().iranNotConnected}`);
+        enroute.push(...(fr.notams || []));
+      }
+      warnings.push('Demo Mode records do not represent complete live global AIS coverage.');
+      state.routeResult = { dep, dest, alt, enroute, warnings };
+      renderPage();
+    };
+    document.getElementById('r-save').onclick = () => {
+      const dep = document.getElementById('r-dep').value.trim().toUpperCase();
+      const dest = document.getElementById('r-dest').value.trim().toUpperCase();
+      toggleFavorite({ key: `ROUTE:${dep}-${dest}`, type: 'ROUTE', title: `${dep} -> ${dest}`, subtitle: `ALT: ${document.getElementById('r-alt').value.trim().toUpperCase() || 'None'}` });
+      renderPage();
+    };
+    bindCopyHandlers();
+  } else if (state.page === 'map') {
+    const geoNotams = DEMO_NOTAMS.filter((n) => typeof n.lat === 'number' && typeof n.lon === 'number');
+    root.innerHTML = `
+      <div class="card card-purple">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
+          <h3 style="margin:0;">${t().nav.map}</h3>
+          <div style="display:flex; gap:6px;">
+            ${[['ME_EU', 'ME / EU'], ['GLOBAL', 'Global'], ['US', 'US'], ['ASIA', 'Asia']].map(([k, lbl]) => `<button class="chip map-preset ${state.mapRegionPreset === k ? 'active' : ''}" data-preset="${k}">${lbl}</button>`).join('')}
+          </div>
+        </div>
+        <div class="legend-row">
+          <span class="legend-item"><span class="sev-dot sev-CRITICAL"></span> Closure / Restricted</span>
+          <span class="legend-item"><span class="sev-dot sev-CAUTION"></span> Navaid / Ash / Radar</span>
+          <span class="legend-item"><span class="sev-dot sev-ADVISORY"></span> Obstacle / Bird</span>
+          <span class="legend-item"><span class="sev-dot" style="background:var(--ocean-blue);"></span> SNOWTAM / Airport / FIR</span>
+        </div>
+        <div id="notam-map-container"></div>
+      </div>
+      <div id="map-selected-card">${state.selectedMapNotam ? renderNotamCardHtml(state.selectedMapNotam, 1) : ''}</div>
+      <div>
+        ${geoNotams.map((n, idx) => `
+          <div class="card ${cardClassAt(idx + 1)} map-list-item" data-id="${n.id}" style="cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:10px;">
+            <div>
+              <strong class="ltr-isolated">${n.id} &bull; ${n.locationIndicator} (${n.fir})</strong>
+              <div class="ltr-isolated" style="font-size:0.76rem; color:var(--slate-text);">${n.coordinatesRaw || ''}</div>
+            </div>
+            <div style="font-size:0.84rem; text-align:right;">${state.lang === 'fa' ? interpretNotam(n).whatFa : interpretNotam(n).whatEn}</div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+    renderNotamMap('notam-map-container', DEMO_NOTAMS, (n) => {
+      state.selectedMapNotam = n;
+      renderPage();
+    }, state.mapRegionPreset);
+    root.querySelectorAll('.map-preset').forEach((b) => b.onclick = () => { state.mapRegionPreset = b.dataset.preset; renderPage(); });
+    root.querySelectorAll('.map-list-item').forEach((el) => el.onclick = () => {
+      state.selectedMapNotam = geoNotams.find((x) => x.id === el.dataset.id) || null;
+      renderPage();
+    });
+    bindCopyHandlers();
+  } else if (state.page === 'favorites') {
+    const favs = getFavorites();
+    root.innerHTML = `
+      <div class="card card-purple">
+        <h3>${t().nav.favorites}</h3>
+        <div style="font-size:0.84rem; color:var(--slate-text);">${favs.length} saved items</div>
+      </div>
+      ${favs.length ? favs.map((f, idx) => `
+        <div class="card ${cardClassAt(idx + 1)}" style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="fav-row-open" data-type="${f.type}" data-title="${f.title}" style="cursor:pointer; flex:1;">
+            <strong class="ltr-isolated">&#9733; ${f.title}</strong>
+            <div style="font-size:0.8rem; color:var(--slate-text);">${f.type}${f.subtitle ? ` &bull; ${f.subtitle}` : ''}</div>
+          </div>
+          <button class="btn btn-outline btn-sm fav-del" data-key="${f.key}">&#128465;</button>
+        </div>`).join('') : `<div class="card card-cream">${t().labels.noResults}</div>`}
+    `;
+    root.querySelectorAll('.fav-row-open').forEach((el) => el.onclick = () => {
+      if (el.dataset.type === 'FIR') openFir(el.dataset.title);
+      else if (el.dataset.type === 'ROUTE') {
+        const parts = (el.dataset.title || '').split('->').map((x) => x.trim());
+        if (parts.length === 2) { state.routeDep = parts[0]; state.routeDest = parts[1]; }
+        state.page = 'route';
+        renderPage();
+      } else openAirport(el.dataset.title);
+    });
+    root.querySelectorAll('.fav-del').forEach((b) => b.onclick = () => { deleteFavorite(b.dataset.key); renderPage(); });
+  } else if (state.page === 'settings') {
+    const s = getSettings();
+    const providers = getProviderStatuses();
+    root.innerHTML = `
+      <div class="card card-purple">
+        <h3>${t().labels.language}</h3>
+        <div class="search-row">
+          <button id="lang-en" class="btn ${state.lang === 'en' ? '' : 'btn-outline'}">English (LTR)</button>
+          <button id="lang-fa" class="btn ${state.lang === 'fa' ? '' : 'btn-outline'}">فارسی (RTL)</button>
+        </div>
+        <div class="switch-row">
+          <span>${t().labels.utcSeconds}</span>
+          <input id="utc-sec-toggle" type="checkbox" ${s.showUtcSeconds !== false ? 'checked' : ''} style="width:20px; height:20px;" />
+        </div>
+      </div>
+
+      <div class="card card-cream">
+        <h3>${t().labels.providerStatus}</h3>
+        ${providers.map((p) => `
+          <div class="provider-card">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <strong>${p.name}</strong>
+              <span class="badge badge-${p.state}">${p.state}</span>
+            </div>
+            <div style="font-size:0.78rem; color:var(--turquoise-dark); margin:2px 0;">${p.region}</div>
+            <div style="font-size:0.84rem; color:var(--slate-text);">${state.lang === 'fa' ? p.noteFa : p.noteEn}</div>
+          </div>`).join('')}
+      </div>
+
+      <div class="card card-green">
+        <h3>${t().labels.backendConfig}</h3>
+        <div class="form-grid">
+          <div><label class="field-label">Supabase URL</label><input id="s-url" class="input" value="${s.supabaseUrl || ''}" placeholder="https://your-project.supabase.co" /></div>
+          <div><label class="field-label">Supabase Anon Key</label><input id="s-key" class="input" value="${s.supabaseAnonKey || ''}" /></div>
+          <div><label class="field-label">${state.lang === 'fa' ? 'توکن EUROCONTROL EAD / Autorouter (دریافت نوتم سری A ایران از AFTN اروپا)' : 'EUROCONTROL EAD / Autorouter Token (Iran Series A via Europe AFTN)'}</label><input id="s-autorouter" class="input" value="${s.autorouterToken || ''}" /></div>
+          <div><label class="field-label">Iran AIS Endpoint (Optional)</label><input id="s-iran" class="input" value="${s.iranEndpoint || ''}" /></div>
+        </div>
+        <button id="s-save" class="btn">${t().labels.saveConfig}</button>
+      </div>
+
+      <div class="card card-turquoise">
+        <h3>${t().labels.cacheManagement}</h3>
+        <button id="s-clear" class="btn btn-outline">${t().labels.clearCache}</button>
+        <hr style="border:none; border-top:1px solid var(--border-sky); margin:12px 0;" />
+        <h3>${t().labels.about}</h3>
+        <p style="font-size:0.84rem; color:var(--slate-text); margin:0;">
+          ATC NOTAM v1.0 &bull; Global Aeronautical NOTAM Information System.<br/>
+          Part of the ATC Aviation Weather product family.<br/>
+          Supports EUROCONTROL EAD / Autorouter (Europe AFTN), FAA FNS (USA AFTN), iBonav (Turkey/Regional AFTN), and Iran AIS Adapter.
+        </p>
+      </div>
+    `;
+    document.getElementById('lang-en').onclick = () => { state.lang = 'en'; saveSettings({ ...getSettings(), lang: 'en' }); applyLanguageDirection(); renderPage(); };
+    document.getElementById('lang-fa').onclick = () => { state.lang = 'fa'; saveSettings({ ...getSettings(), lang: 'fa' }); applyLanguageDirection(); renderPage(); };
+    document.getElementById('utc-sec-toggle').onchange = (e) => { saveSettings({ ...getSettings(), showUtcSeconds: e.target.checked }); updateUtcClock(); };
+    document.getElementById('s-save').onclick = () => {
+      saveSettings({
+        ...getSettings(),
+        supabaseUrl: document.getElementById('s-url').value.trim(),
+        supabaseAnonKey: document.getElementById('s-key').value.trim(),
+        autorouterToken: document.getElementById('s-autorouter').value.trim(),
+        iranEndpoint: document.getElementById('s-iran').value.trim()
+      });
+      renderPage();
+    };
+    document.getElementById('s-clear').onclick = () => { clearAllCache(); renderPage(); };
+  }
+}
+
+function bindFilterHandlers() {
+  const toggleBtn = document.getElementById('toggle-filters-btn');
+  if (toggleBtn) toggleBtn.onclick = () => { state.filtersExpanded = !state.filtersExpanded; renderPage(); };
+  const clearBtn = document.getElementById('clear-filters-btn');
+  if (clearBtn) clearBtn.onclick = () => { state.selectedCategories.clear(); renderPage(); };
+  document.querySelectorAll('[data-cat]').forEach((b) => {
+    b.onclick = () => {
+      const id = b.dataset.cat;
+      if (state.selectedCategories.has(id)) state.selectedCategories.delete(id);
+      else state.selectedCategories.add(id);
+      renderPage();
+    };
+  });
+  document.querySelectorAll('[data-val]').forEach((b) => {
+    b.onclick = () => {
+      const v = b.dataset.val;
+      if (state.selectedValidities.has(v) && state.selectedValidities.size > 1) state.selectedValidities.delete(v);
+      else state.selectedValidities.add(v);
+      renderPage();
+    };
+  });
+}
+
+async function openAirport(icao) {
+  state.airportQuery = (icao || '').trim().toUpperCase();
+  addRecentSearch({ key: `AIRPORT:${state.airportQuery}`, icao: state.airportQuery });
+  state.airportResult = await fetchAirportNotams(state.airportQuery);
+  state.page = 'airport';
+  renderPage();
+}
+
+async function openFir(fir) {
+  state.firQuery = (fir || '').trim().toUpperCase();
+  addRecentSearch({ key: `FIR:${state.firQuery}`, icao: state.firQuery });
+  state.firResult = await fetchFirNotams(state.firQuery);
+  state.page = 'fir';
+  renderPage();
+}
+
+function registerPwaLifecycle() {
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./service-worker.js').then((reg) => {
+      reg.addEventListener('updatefound', () => {
+        const newWorker = reg.installing;
+        newWorker?.addEventListener('statechange', () => {
+          if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
+            const btn = document.getElementById('update-pwa-btn');
+            btn.classList.remove('hidden');
+            btn.onclick = () => {
+              newWorker.postMessage({ type: 'SKIP_WAITING' });
+              window.location.reload();
+            };
+          }
+        });
+      });
+    });
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredInstallPrompt = e;
+    const btn = document.getElementById('install-pwa-btn');
+    btn.classList.remove('hidden');
+    btn.onclick = async () => {
+      deferredInstallPrompt.prompt();
+      await deferredInstallPrompt.userChoice;
+      deferredInstallPrompt = null;
+      btn.classList.add('hidden');
+    };
+  });
+}
+
+document.querySelectorAll('.nav-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    state.page = btn.dataset.page;
+    renderPage();
+  });
+});
+
+applyLanguageDirection();
+updateUtcClock();
+setInterval(updateUtcClock, 1000);
+registerPwaLifecycle();
+renderPage();

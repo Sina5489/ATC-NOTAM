@@ -1,0 +1,26 @@
+{
+  "name": "ATC NOTAM — Global Aeronautical NOTAM Information System",
+  "short_name": "ATC NOTAM",
+  "description": "Global Aeronautical NOTAM, SNOWTAM, ASHTAM, FIR, and flight route briefing PWA.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#F0ECF9",
+  "theme_color": "#0E6C94",
+  "categories": ["navigation", "utilities", "weather"],
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
