@@ -91,7 +91,7 @@ async function searchIbonav({ ad, fir }) {
   const params = new URLSearchParams({ limit: '2000', status: 'active', type: 'international', access_token: token });
   if (ad) params.set('ad', ad);
   if (fir) params.set('fir', fir);
-  const base = (process.env.IBONAV_API_BASE_URL || 'https://ais-pib-api.ibosoft.net.tr:2087/notam').replace(/\\/$/, '');
+  const base = (process.env.IBONAV_API_BASE_URL || 'https://ais-pib-api.ibosoft.net.tr:2087/notam').replace(/\/$/, '');
   const response = await fetch(base + '/search?' + params.toString(), {
     headers: { Accept: 'application/json', 'User-Agent': 'ATC-Aviation-NOTAM/1.0' },
     signal: AbortSignal.timeout(20000)
