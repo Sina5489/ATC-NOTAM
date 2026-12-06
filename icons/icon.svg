@@ -1,1 +1,12 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="96" fill="#008374"/><circle cx="256" cy="256" r="174" fill="none" stroke="#E9F5FC" stroke-width="18"/><path d="M92 272h328M256 84v344M132 168l248 176M380 168L132 344" stroke="#E9F5FC" stroke-width="14" opacity=".8"/><path d="M256 126l32 104 104 26-104 26-32 104-26-104-104-26 104-26z" fill="#fff"/><text x="256" y="468" text-anchor="middle" font-family="Arial,sans-serif" font-size="44" font-weight="700" fill="#fff">ATC</text></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+<defs><linearGradient id="bg" x2="0" y2="1"><stop stop-color="#008b7b"/><stop offset="1" stop-color="#006b63"/></linearGradient></defs>
+<rect width="512" height="512" rx="96" fill="url(#bg)"/>
+<path d="M130 360a176 176 0 1 1 252 0" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round"/>
+<path d="M256 418V270" stroke="#fff" stroke-width="9"/>
+<path d="M140 386l27-38h23l-26 38zm46-65 17-25h20l-16 25zm31-46 12-18h18l-12 18zm-65 111 19-28h21l-19 28z" fill="#fff"/>
+<path d="M372 386l-27-38h-23l26 38zm-46-65-17-25h-20l16 25zm-31-46-12-18h-18l12 18zm65 111-19-28h-21l19 28z" fill="#fff"/>
+<path d="M135 141l-16-30 17 2 44 38 119-19q22-3 27 5 4 7-16 13l-108 32-32 31-15 2 16-36-58 17-18 17-12 1 12-25-23-8 12-7 32-3 39-16z" fill="#fff" transform="translate(0 -5) scale(.96 1)"/>
+<path d="M345 215l54 52-54 54-54-54z" fill="#fff"/>
+<path d="M345 226l41 41-41 41-41-41z" fill="#050505"/>
+<path d="M339 243h12l-3 35h-6zM345 286a6 6 0 1 0 0 12 6 6 0 0 0 0-12" fill="#fff"/>
+</svg>
