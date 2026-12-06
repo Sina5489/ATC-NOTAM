@@ -34,23 +34,28 @@ const health = async (_req, res) => {
 app.get('/health', health);
 app.get('/', health);
 
+function providerUnavailable(queryTarget, queryType) {
+  return {
+    queryTarget, queryType, notams: [], isDemoData: false,
+    source: 'No live provider configured',
+    noticeMessageEn: 'The Railway backend is online, but no authorized live NOTAM provider has been configured yet. No NOTAM records are being fabricated.',
+    noticeMessageFa: 'بک‌اند فعال است، اما هنوز سرویس‌دهنده مجاز اطلاعات زنده NOTAM پیکربندی نشده است. هیچ داده ساختگی نمایش داده نمی‌شود.',
+    retrievalTimestampUtc: new Date().toISOString()
+  };
+}
+
 app.post('/api/notams/airport', (req, res) => {
   if (!code(req.body?.icao)) return res.status(400).json({ error: 'Valid ICAO airport code required' });
-  return res.status(503).json({
-    queryTarget: req.body.icao.trim().toUpperCase(), notams: [], isDemoData: false,
-    source: 'No live provider configured',
-    noticeMessageEn: 'Backend is online, but no live NOTAM provider credentials have been configured yet.',
-    retrievalTimestampUtc: new Date().toISOString()
-  });
+  return res.status(503).json(providerUnavailable(req.body.icao.trim().toUpperCase(), 'AIRPORT'));
 });
 app.post('/api/notams/fir', (req, res) => {
   if (!code(req.body?.fir)) return res.status(400).json({ error: 'Valid FIR code required' });
-  return res.status(503).json({
-    queryTarget: req.body.fir.trim().toUpperCase(), notams: [], isDemoData: false,
-    source: 'No live provider configured',
-    noticeMessageEn: 'Backend is online, but no live NOTAM provider credentials have been configured yet.',
-    retrievalTimestampUtc: new Date().toISOString()
-  });
+  return res.status(503).json(providerUnavailable(req.body.fir.trim().toUpperCase(), 'FIR'));
+});
+app.post('/api/notams/country', (req, res) => {
+  const country = typeof req.body?.country === 'string' ? req.body.country.trim() : '';
+  if (!country || country.length > 100) return res.status(400).json({ error: 'Valid country name required' });
+  return res.status(503).json(providerUnavailable(country, 'COUNTRY'));
 });
 app.get('/api/providers/status', (_req, res) => res.json({
   checkedAtUtc: new Date().toISOString(),
