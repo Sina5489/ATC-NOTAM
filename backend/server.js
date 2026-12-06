@@ -171,6 +171,37 @@ app.post('/api/notams/country', (req, res) => {
   if (!country || country.length > 100) return res.status(400).json({ error: 'Valid country name required' });
   return res.status(503).json(providerUnavailable(country, 'COUNTRY', 'Country-wide search requires a country-to-ICAO/FIR mapping.'));
 });
+app.get('/api/providers/ibonav/available', async (_req, res) => {
+  const token = getIbonavToken();
+  if (!token) return res.status(503).json({
+    provider: 'iBonav AIS PIB API', configured: false,
+    message: 'Set IBONAV_API_TOKEN in Railway service variables.',
+    attribution: 'ibonav.aero'
+  });
+  try {
+    const response = await fetch('https://ais-pib-api.ibosoft.net.tr:2087/notam/available?access_token=' + encodeURIComponent(token), {
+      headers: { Accept: 'application/json', 'User-Agent': 'ATC-Aviation-NOTAM/1.0' },
+      signal: AbortSignal.timeout(12000)
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) return res.status(response.status === 401 || response.status === 403 ? 503 : response.status).json({
+      provider: 'iBonav AIS PIB API', configured: true, authorized: false,
+      error: data.message || data.error || 'Provider status check failed',
+      attribution: 'ibonav.aero'
+    });
+    return res.json({
+      provider: 'iBonav AIS PIB API', configured: true, authorized: true,
+      total: data.total, active: data.active, stale: data.stale,
+      lastSuccessAt: data.last_success_at, lastFetched: data.last_fetched,
+      lastError: data.last_error, attribution: 'ibonav.aero'
+    });
+  } catch (error) {
+    return res.status(502).json({
+      provider: 'iBonav AIS PIB API', configured: true, authorized: null,
+      error: error.message, attribution: 'ibonav.aero'
+    });
+  }
+});
 app.get('/api/providers/status', (_req, res) => res.json({
   checkedAtUtc: utcNow(),
   providers: [
