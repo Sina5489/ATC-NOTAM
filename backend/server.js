@@ -51,10 +51,14 @@ function normalizeIbonavNotam(n) {
   if (geometry?.type === 'Point' && Array.isArray(geometry.coordinates)) {
     lon = Number(geometry.coordinates[0]); lat = Number(geometry.coordinates[1]);
   }
+  const validityEnd = n.permanent ? 'PERM' : (n.valid_to || (n.estimated ? 'EST' : ''));
+  const messageType = String(n.message_type || 'NOTAM').toUpperCase();
+  const subject = q.subject || q.tag || messageType;
   return {
-    id: String(n.number || n.id || 'UNKNOWN'),
+    id: String(n.id || n.number || 'UNKNOWN'),
     series: String(n.series || ''),
     number: String(n.number || ''),
+    notamType: String(n.type || ''),
     qCode,
     fir: String(n.fir || ''),
     locationIndicator: String(n.ad || n.fir || ''),
@@ -65,23 +69,26 @@ function normalizeIbonavNotam(n) {
     upperLimit: String(n.upper_limit ?? n.max_fl ?? '---'),
     lat: Number.isFinite(lat) ? lat : undefined,
     lon: Number.isFinite(lon) ? lon : undefined,
-    effectiveStartUtc: n.valid_from || '',
-    effectiveEndUtc: n.valid_to || (n.permanent ? 'PERM' : ''),
-    schedule: n.schedule_display || n.schedule || '',
-    validity: active ? 'ACTIVE' : 'PASSIVE',
-    severity: 'ADVISORY',
-    categories: [n.message_type || q.subject || 'NOTAM'],
+    effectiveStartUtc: String(n.valid_from || ''),
+    effectiveEndUtc: String(validityEnd),
+    isEstimatedEnd: Boolean(n.estimated),
+    schedule: String(n.schedule_display || n.schedule || ''),
+    validity: active ? 'ACTIVE' : 'CANCELLED',
+    severity: String(q.color || 'ADVISORY').toUpperCase(),
+    categories: [String(subject)],
+    messageType,
     isDemoData: false,
-    source: 'iBonav AIS PIB API (FAA NMS data; ibonav.aero)',
+    source: 'iBonav AIS PIB API (FAA NOTAM Management Service)',
     retrievalTimestampUtc: utcNow(),
-    originalText: String(n.icao_text || n.message || n.local_text || '')
+    originalText: String(n.icao_text || n.message || n.local_text || ''),
+    rawNotamId: String(n.id || '')
   };
 }
 
 async function searchIbonav({ ad, fir }) {
   const token = getIbonavToken();
   if (!token) return null;
-  const params = new URLSearchParams({ limit: '2000', status: 'active', access_token: token });
+  const params = new URLSearchParams({ limit: '2000', status: 'active', type: 'international', access_token: token });
   if (ad) params.set('ad', ad);
   if (fir) params.set('fir', fir);
   const base = (process.env.IBONAV_API_BASE_URL || 'https://ais-pib-api.ibosoft.net.tr:2087/notam').replace(/\\/$/, '');
