@@ -37,27 +37,9 @@ const health = async (_req, res) => {
 app.get('/health', health);
 app.get('/', health);
 
-// iBonav credentials remain server-side. The short-lived access token is cached in memory.
-let ibonavAccessToken = null;
-let ibonavTokenExpiresAt = 0;
-async function getIbonavToken() {
-  const personalToken = process.env.IBONAV_API_TOKEN;
-  if (!personalToken) return null;
-  if (ibonavAccessToken && Date.now() < ibonavTokenExpiresAt - 300000) return ibonavAccessToken;
-  const response = await fetch('https://auth.ibosoft.net.tr/api/gateway/token', {
-    method: 'POST',
-    headers: { Authorization: 'Bearer ' + personalToken, 'User-Agent': 'ATC-Aviation-NOTAM/1.0', Accept: 'application/json' },
-    signal: AbortSignal.timeout(12000)
-  });
-  const body = await response.json().catch(() => ({}));
-  if (!response.ok || !body.token) {
-    const error = new Error(body.message || body.error || 'iBonav authorization failed');
-    error.status = response.status;
-    throw error;
-  }
-  ibonavAccessToken = body.token;
-  ibonavTokenExpiresAt = Date.now() + Math.max(60, Number(body.expires_in || 3600)) * 1000;
-  return ibonavAccessToken;
+// iBonav personal API token is sent server-to-server as access_token.
+function getIbonavToken() {
+  return process.env.IBONAV_API_TOKEN || null;
 }
 
 function normalizeIbonavNotam(n) {
@@ -97,12 +79,12 @@ function normalizeIbonavNotam(n) {
 }
 
 async function searchIbonav({ ad, fir }) {
-  const token = await getIbonavToken();
+  const token = getIbonavToken();
   if (!token) return null;
   const params = new URLSearchParams({ limit: '2000', status: 'active', access_token: token });
   if (ad) params.set('ad', ad);
   if (fir) params.set('fir', fir);
-  const base = (process.env.IBONAV_API_BASE_URL || 'https://ais-pib-api.ibosoft.net.tr:2087/notam').replace(/\/$/, '');
+  const base = (process.env.IBONAV_API_BASE_URL || 'https://ais-pib-api.ibosoft.net.tr:2087/notam').replace(/\\/$/, '');
   const response = await fetch(base + '/search?' + params.toString(), {
     headers: { Accept: 'application/json', 'User-Agent': 'ATC-Aviation-NOTAM/1.0' },
     signal: AbortSignal.timeout(20000)
