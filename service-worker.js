@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'atc-notam-shell-v1.3.0';
+const CACHE_VERSION = 'atc-notam-shell-v1.4.0';
 const APP_SHELL_ASSETS = [
   './',
   './index.html',
