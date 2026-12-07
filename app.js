@@ -603,96 +603,96 @@ async function renderPage() {
     bindCopyHandlers();
   } else if (state.page === 'favorites') {
     const favs = getFavorites();
+    const typeLabel = (type) => ({ AIRPORT: state.lang === 'fa' ? 'فرودگاه' : 'Airport', FIR: 'FIR', ROUTE: state.lang === 'fa' ? 'مسیر' : 'Route' }[type] || type || (state.lang === 'fa' ? 'مورد ذخیره‌شده' : 'Saved item'));
     root.innerHTML = `
-      <div class="card card-purple">
-        <h3>${t().nav.favorites}</h3>
-        <div style="font-size:0.84rem; color:var(--slate-text);">${favs.length} saved items</div>
-      </div>
-      ${favs.length ? favs.map((f, idx) => `
-        <div class="card ${cardClassAt(idx + 1)}" style="display:flex; justify-content:space-between; align-items:center;">
-          <div class="fav-row-open" data-type="${f.type}" data-title="${f.title}" style="cursor:pointer; flex:1;">
-            <strong class="ltr-isolated">&#9733; ${f.title}</strong>
-            <div style="font-size:0.8rem; color:var(--slate-text);">${f.type}${f.subtitle ? ` &bull; ${f.subtitle}` : ''}</div>
+      <section class="card card-purple favorites-header">
+        <div class="directory-detail-heading">
+          <div>
+            <h2 style="margin:0;">${t().nav.favorites}</h2>
+            <p class="directory-subtitle" style="margin:4px 0 0;">${state.lang === 'fa' ? 'فرودگاه‌ها، مناطق پروازی و مسیرهای ذخیره‌شده برای دسترسی سریع.' : 'Your saved airports, FIRs and routes, ready for quick access.'}</p>
           </div>
-          <button class="btn btn-outline btn-sm fav-del" data-key="${f.key}">&#128465;</button>
-        </div>`).join('') : `<div class="card card-cream">${t().labels.noResults}</div>`}
+          <span class="badge badge-CONFIGURED">${favs.length} ${state.lang === 'fa' ? 'ذخیره' : 'saved'}</span>
+        </div>
+      </section>
+      ${favs.length ? favs.map((f, idx) => `
+        <article class="card ${cardClassAt(idx + 1)} favorite-item">
+          <div class="directory-detail-heading">
+            <button class="fav-row-open favorite-open" data-key="${f.key}" data-type="${f.type}" data-title="${f.title}" style="flex:1; text-align:start; border:0; background:transparent; color:inherit; cursor:pointer; padding:0;">
+              <strong class="ltr-isolated">★ ${f.title}</strong>
+              <div class="directory-subtitle">${typeLabel(f.type)}${f.subtitle ? ' • ' + f.subtitle : ''}</div>
+            </button>
+            <button class="btn btn-outline btn-sm fav-del" data-key="${f.key}" aria-label="${state.lang === 'fa' ? 'حذف ' + f.title + ' از علاقه‌مندی‌ها' : 'Remove ' + f.title + ' from favorites'}" title="${state.lang === 'fa' ? 'حذف از علاقه‌مندی‌ها' : 'Remove favorite'}">✕</button>
+          </div>
+        </article>`).join('') : `
+        <div class="card card-cream favorites-empty">
+          <div style="font-size:2rem; text-align:center;">☆</div>
+          <h3 style="text-align:center;">${state.lang === 'fa' ? 'هنوز موردی ذخیره نشده' : 'No favorites yet'}</h3>
+          <p style="text-align:center; color:var(--slate-text);">${state.lang === 'fa' ? 'در صفحه فرودگاه یا FIR روی ستاره ☆ بزنید تا مورد به این فهرست اضافه شود.' : 'Tap the ☆ button on an Airport or FIR page to add it here.'}</p>
+          <div class="search-row" style="justify-content:center;"><button id="favorites-go-airport" class="btn">${state.lang === 'fa' ? 'جستجوی فرودگاه' : 'Find an airport'}</button><button id="favorites-go-fir" class="btn btn-outline">${state.lang === 'fa' ? 'جستجوی FIR' : 'Find a FIR'}</button></div>
+        </div>`}
     `;
-    root.querySelectorAll('.fav-row-open').forEach((el) => el.onclick = () => {
+    root.querySelectorAll('.favorite-open').forEach((el) => el.onclick = () => {
       if (el.dataset.type === 'FIR') openFir(el.dataset.title);
       else if (el.dataset.type === 'ROUTE') {
         const parts = (el.dataset.title || '').split('->').map((x) => x.trim());
         if (parts.length === 2) { state.routeDep = parts[0]; state.routeDest = parts[1]; }
-        state.page = 'route';
-        renderPage();
+        state.page = 'route'; renderPage();
       } else openAirport(el.dataset.title);
     });
     root.querySelectorAll('.fav-del').forEach((b) => b.onclick = () => { deleteFavorite(b.dataset.key); renderPage(); });
+    document.getElementById('favorites-go-airport')?.addEventListener('click', () => { state.page = 'airport'; state.airportResult = null; renderPage(); });
+    document.getElementById('favorites-go-fir')?.addEventListener('click', () => { state.page = 'fir'; state.firResult = null; renderPage(); });
   } else if (state.page === 'settings') {
     const s = getSettings();
     const providers = getProviderStatuses();
     root.innerHTML = `
-      <div class="card card-purple">
-        <h3>${t().labels.language}</h3>
+      <section class="card card-purple">
+        <h2 style="margin-top:0;">${state.lang === 'fa' ? 'زبان و نمایش' : 'Language & Display'}</h2>
         <div class="search-row">
-          <button id="lang-en" class="btn ${state.lang === 'en' ? '' : 'btn-outline'}">English (LTR)</button>
-          <button id="lang-fa" class="btn ${state.lang === 'fa' ? '' : 'btn-outline'}">فارسی (RTL)</button>
+          <button id="lang-en" class="btn ${state.lang === 'en' ? '' : 'btn-outline'}" aria-pressed="${state.lang === 'en'}">English · LTR</button>
+          <button id="lang-fa" class="btn ${state.lang === 'fa' ? '' : 'btn-outline'}" aria-pressed="${state.lang === 'fa'}">فارسی · RTL</button>
         </div>
-        <div class="switch-row">
+        <label class="switch-row" for="utc-sec-toggle">
           <span>${t().labels.utcSeconds}</span>
-          <input id="utc-sec-toggle" type="checkbox" ${s.showUtcSeconds !== false ? 'checked' : ''} style="width:20px; height:20px;" />
-        </div>
-      </div>
-
-      <div class="card card-cream">
-        <h3>${t().labels.providerStatus}</h3>
+          <input id="utc-sec-toggle" type="checkbox" ${s.showUtcSeconds !== false ? 'checked' : ''} style="width:20px;height:20px;" />
+        </label>
+      </section>
+      <section class="card card-cream">
+        <h2 style="margin-top:0;">${t().labels.providerStatus}</h2>
+        <p class="directory-subtitle">${state.lang === 'fa' ? 'وضعیت اتصال سرویس‌ها از سمت برنامه؛ وضعیت واقعی هر منبع به پاسخ سرور وابسته است.' : 'Connection overview. Actual provider availability depends on the backend response.'}</p>
         ${providers.map((p) => `
           <div class="provider-card">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <strong>${p.name}</strong>
-              <span class="badge badge-${p.state}">${p.state}</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+              <strong>${p.name}</strong><span class="badge badge-${p.state}">${p.state.replaceAll('_',' ')}</span>
             </div>
-            <div style="font-size:0.78rem; color:var(--turquoise-dark); margin:2px 0;">${p.region}</div>
-            <div style="font-size:0.84rem; color:var(--slate-text);">${state.lang === 'fa' ? p.noteFa : p.noteEn}</div>
+            <div style="font-size:0.78rem;color:var(--turquoise-dark);margin:2px 0;">${p.region}</div>
+            <div style="font-size:0.84rem;color:var(--slate-text);">${state.lang === 'fa' ? p.noteFa : p.noteEn}</div>
           </div>`).join('')}
-      </div>
-
-      <div class="card card-green">
-        <h3>${t().labels.backendConfig}</h3>
-        <div class="form-grid">
-          <div><label class="field-label">Supabase URL</label><input id="s-url" class="input" value="${s.supabaseUrl || ''}" placeholder="https://your-project.supabase.co" /></div>
-          <div><label class="field-label">Supabase Anon Key</label><input id="s-key" class="input" value="${s.supabaseAnonKey || ''}" /></div>
-          <div><label class="field-label">${state.lang === 'fa' ? 'توکن EUROCONTROL EAD / Autorouter (دریافت نوتم سری A ایران از AFTN اروپا)' : 'EUROCONTROL EAD / Autorouter Token (Iran Series A via Europe AFTN)'}</label><input id="s-autorouter" class="input" value="${s.autorouterToken || ''}" /></div>
-          <div><label class="field-label">Iran AIS Endpoint (Optional)</label><input id="s-iran" class="input" value="${s.iranEndpoint || ''}" /></div>
+      </section>
+      <section class="card card-green">
+        <h2 style="margin-top:0;">${t().labels.backendConfig}</h2>
+        <div class="provider-card">
+          <strong>${state.lang === 'fa' ? 'پیکربندی امن سمت سرور' : 'Secure server-side configuration'}</strong>
+          <p style="margin:6px 0;color:var(--slate-text);font-size:.88rem;">${state.lang === 'fa' ? 'کلیدها و توکن‌های سرویس‌دهنده باید در متغیرهای محرمانه Railway تنظیم شوند. این نسخه از برنامه آن‌ها را در مرورگر ذخیره یا نمایش نمی‌دهد.' : 'Provider keys and tokens belong in Railway server-side secrets. This client intentionally does not collect or store provider credentials.'}</p>
+          <div class="ltr-isolated" style="font-size:.8rem;">API: atc-notam-api-production.up.railway.app</div>
         </div>
-        <button id="s-save" class="btn">${t().labels.saveConfig}</button>
-      </div>
-
-      <div class="card card-turquoise">
-        <h3>${t().labels.cacheManagement}</h3>
+      </section>
+      <section class="card card-turquoise">
+        <h2 style="margin-top:0;">${t().labels.cacheManagement}</h2>
+        <p class="directory-subtitle">${state.lang === 'fa' ? 'فقط جستجوها و بریفینگ‌های اخیر از حافظه محلی پاک می‌شوند؛ علاقه‌مندی‌ها و تنظیمات باقی می‌مانند.' : 'Clears recent searches and briefings only. Favorites and preferences are kept.'}</p>
         <button id="s-clear" class="btn btn-outline">${t().labels.clearCache}</button>
-        <hr style="border:none; border-top:1px solid var(--border-sky); margin:12px 0;" />
+        <hr style="border:none;border-top:1px solid var(--border-sky);margin:12px 0;" />
         <h3>${t().labels.about}</h3>
-        <p style="font-size:0.84rem; color:var(--slate-text); margin:0;">
-          ATC NOTAM v1.0 &bull; Global Aeronautical NOTAM Information System.<br/>
-          Part of the ATC Aviation Weather product family.<br/>
-          Supports EUROCONTROL EAD / Autorouter (Europe AFTN), FAA FNS (USA AFTN), iBonav (Turkey/Regional AFTN), and Iran AIS Adapter.
-        </p>
-      </div>
+        <p style="font-size:.84rem;color:var(--slate-text);margin:0;">ATC NOTAM v1.0 • Global Aeronautical NOTAM Information System.<br/>Part of the ATC Aviation Weather product family.</p>
+      </section>
     `;
     document.getElementById('lang-en').onclick = () => { state.lang = 'en'; saveSettings({ ...getSettings(), lang: 'en' }); applyLanguageDirection(); renderPage(); };
     document.getElementById('lang-fa').onclick = () => { state.lang = 'fa'; saveSettings({ ...getSettings(), lang: 'fa' }); applyLanguageDirection(); renderPage(); };
     document.getElementById('utc-sec-toggle').onchange = (e) => { saveSettings({ ...getSettings(), showUtcSeconds: e.target.checked }); updateUtcClock(); };
-    document.getElementById('s-save').onclick = () => {
-      saveSettings({
-        ...getSettings(),
-        supabaseUrl: document.getElementById('s-url').value.trim(),
-        supabaseAnonKey: document.getElementById('s-key').value.trim(),
-        autorouterToken: document.getElementById('s-autorouter').value.trim(),
-        iranEndpoint: document.getElementById('s-iran').value.trim()
-      });
-      renderPage();
+    document.getElementById('s-clear').onclick = () => {
+      const message = state.lang === 'fa' ? 'تاریخچه جستجوها و بریفینگ‌های اخیر پاک شود؟' : 'Clear recent searches and briefings?';
+      if (window.confirm(message)) { clearAllCache(); renderPage(); }
     };
-    document.getElementById('s-clear').onclick = () => { clearAllCache(); renderPage(); };
   }
 }
 
