@@ -204,6 +204,8 @@ function bindCopyHandlers() {
 async function renderPage() {
   const root = document.getElementById('page-container');
   document.querySelectorAll('.nav-btn').forEach((b) => b.classList.toggle('active', b.dataset.page === state.page));
+  const moreTrigger = document.getElementById('nav-more');
+  if (moreTrigger) moreTrigger.classList.toggle('active', ['country','favorites','settings'].includes(state.page));
 
   if (state.page === 'home') {
     const favs = getFavorites();
@@ -681,8 +683,16 @@ function registerPwaLifecycle() {
 document.querySelectorAll('.nav-btn').forEach((btn) => {
   btn.addEventListener('click', () => {
     state.page = btn.dataset.page;
+    document.getElementById('nav-more-menu')?.classList.remove('open');
+    document.getElementById('nav-more')?.setAttribute('aria-expanded', 'false');
     renderPage();
   });
+});
+const moreTrigger = document.getElementById('nav-more');
+moreTrigger?.addEventListener('click', () => {
+  const menu = document.getElementById('nav-more-menu');
+  const open = menu.classList.toggle('open');
+  moreTrigger.setAttribute('aria-expanded', String(open));
 });
 
 applyLanguageDirection();
