@@ -171,7 +171,7 @@ function renderFilterBox(cardIndex = 2) {
       <div style="display:flex; justify-content:space-between; align-items:center;">
         <h3 style="margin:0;">${t().labels.filters} ${state.selectedCategories.size ? `(${state.selectedCategories.size})` : ''}</h3>
         <div style="display:flex; gap:6px;">
-          ${state.selectedCategories.size ? `<button id="clear-filters-btn" class="btn btn-outline btn-sm">${t().labels.clearFilters}</button>` : ''}
+          ${(state.selectedCategories.size || state.selectedValidities.size !== 2 || !state.selectedValidities.has('ACTIVE') || !state.selectedValidities.has('FUTURE')) ? `<button id="clear-filters-btn" class="btn btn-outline btn-sm">${t().labels.clearFilters}</button>` : ''}
           <button id="toggle-filters-btn" class="btn btn-outline btn-sm">${state.filtersExpanded ? '&#9650;' : '&#9660;'}</button>
         </div>
       </div>
