@@ -1,11 +1,20 @@
 const KEY = 'atc-notam-settings-v1';
-const DEFAULTS = { lang: 'en', showUtcSeconds: true, supabaseUrl: '', supabaseAnonKey: '' };
+const DEFAULTS = { lang: 'en', showUtcSeconds: true };
 function read(key, fallback) { try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch { return fallback; } }
 function write(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch {} }
-export function getSettings() { const s = read(KEY, {}); return { ...DEFAULTS, ...s, autorouterToken: '', iranEndpoint: '' }; }
+function sanitizeSettings(value = {}) {
+  return { lang: value.lang === 'fa' ? 'fa' : 'en', showUtcSeconds: value.showUtcSeconds !== false };
+}
+export function getSettings() {
+  const stored = read(KEY, {});
+  const safe = sanitizeSettings(stored);
+  // One-time cleanup of obsolete browser-side provider configuration fields.
+  if (JSON.stringify(stored) !== JSON.stringify(safe)) write(KEY, safe);
+  return { ...DEFAULTS, ...safe };
+}
 export function saveSettings(settings) {
-  // Provider credentials must never be persisted in browser storage.
-  const safe = { lang: settings.lang === 'fa' ? 'fa' : 'en', showUtcSeconds: settings.showUtcSeconds !== false, supabaseUrl: String(settings.supabaseUrl || '').trim(), supabaseAnonKey: String(settings.supabaseAnonKey || '').trim() };
+  // Only harmless display preferences are persisted in browser storage.
+  const safe = sanitizeSettings(settings);
   write(KEY, safe); return safe;
 }
 export function getFavorites() { return read('atc-notam-favorites-v1', []); }
