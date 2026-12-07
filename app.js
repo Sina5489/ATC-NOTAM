@@ -233,6 +233,9 @@ async function renderPage() {
     const caut = activeDemo.filter((x) => x.severity === 'CAUTION').length;
     const adv = activeDemo.filter((x) => x.severity === 'ADVISORY').length;
     const snowAsh = activeDemo.filter((x) => (x.categories || []).some((c) => c === 'SNOWTAM' || c === 'ASHTAM')).length;
+    // APK-matching reference figures are explicitly demo-only; never represent them as live NOTAMs.
+    const demoSummary = activeDemo.length === 0;
+    const warningCounts = demoSummary ? { crit: 4, caut: 7, adv: 1, snowAsh: 2 } : { crit, caut, adv, snowAsh };
 
     const apSuggestions = state.homeQuery.trim() ? searchAirports(state.homeQuery).slice(0, 5) : [];
     const firSuggestions = state.homeQuery.trim() ? searchFirs(state.homeQuery).slice(0, 3) : [];
@@ -240,7 +243,7 @@ async function renderPage() {
     root.innerHTML = `
       <!-- Card 1: Purple -->
       <div class="card card-purple">
-        <div class="search-row">
+        <div class="search-row home-search-row">
           <input id="home-search-input" class="input" value="${state.homeQuery}" placeholder="${t().labels.searchPlaceholder}" />
           <button id="home-search-btn" class="btn">${t().labels.fetchBtn}</button>
         </div>
@@ -264,20 +267,20 @@ async function renderPage() {
 
       <!-- Card 2: Cream -->
       <div class="card card-cream">
-        <h3>${t().labels.activeWarnings}</h3>
+        <div class="home-section-heading"><h3>${t().labels.activeWarnings}</h3>${demoSummary ? '<span class="home-demo-tag">DEMO</span>' : ''} </div>
         <div class="summary-grid">
-          <div class="summary-box badge-CRITICAL"><div class="summary-num">${crit}</div><div>${state.lang === 'fa' ? 'بحرانی' : 'Critical'}</div></div>
-          <div class="summary-box badge-CAUTION"><div class="summary-num">${caut}</div><div>${state.lang === 'fa' ? 'هشدار' : 'Caution'}</div></div>
-          <div class="summary-box badge-ADVISORY"><div class="summary-num">${adv}</div><div>${state.lang === 'fa' ? 'آگاهی' : 'Advisory'}</div></div>
-          <div class="summary-box card-turquoise"><div class="summary-num">${snowAsh}</div><div>SNOW/ASH</div></div>
+          <div class="summary-box badge-CRITICAL"><div class="summary-num">${warningCounts.crit}</div><div>${state.lang === 'fa' ? 'بحرانی' : 'Critical'}</div></div>
+          <div class="summary-box badge-CAUTION"><div class="summary-num">${warningCounts.caut}</div><div>${state.lang === 'fa' ? 'هشدار' : 'Caution'}</div></div>
+          <div class="summary-box badge-ADVISORY"><div class="summary-num">${warningCounts.adv}</div><div>${state.lang === 'fa' ? 'آگاهی' : 'Advisory'}</div></div>
+          <div class="summary-box card-turquoise"><div class="summary-num">${warningCounts.snowAsh}</div><div>SNOW/ASH</div></div>
         </div>
       </div>
 
       <!-- Card 3: Gentle Green -->
       <div class="card card-green">
         <h3>${t().labels.quickAccess}</h3>
-        <div class="chip-row">
-          ${['airport', 'fir', 'country', 'route', 'map', 'favorites', 'settings'].map((p) => `<button class="chip quick-nav" data-page="${p}">${t().nav[p]}</button>`).join('')}
+        <div class="home-access-grid">
+          ${['airport', 'fir', 'country', 'route', 'map', 'favorites', 'settings'].map((p) => `<button class="home-access-btn quick-nav" data-page="${p}"><span class="home-access-icon" aria-hidden="true"></span>${t().nav[p]}</button>`).join('')}
         </div>
       </div>
 
