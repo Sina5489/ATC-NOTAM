@@ -1060,6 +1060,116 @@ export const FIRS = [
     "lat": 28.5562,
     "lon": 77.1,
     "isIran": false
+  },
+  {
+    "icao": "LSAS",
+    "name": "Swiss FIR",
+    "nameFa": "منطقه اطلاعات پرواز سوئیس",
+    "country": "Switzerland",
+    "countryFa": "سوئیس",
+    "region": "Europe",
+    "lat": 47.4647,
+    "lon": 8.5492,
+    "isIran": false
+  },
+  {
+    "icao": "LECM",
+    "name": "Madrid FIR",
+    "nameFa": "منطقه اطلاعات پرواز مادرید",
+    "country": "Spain",
+    "countryFa": "اسپانیا",
+    "region": "Europe",
+    "lat": 40.4719,
+    "lon": -3.5626,
+    "isIran": false
+  },
+  {
+    "icao": "LIRR",
+    "name": "Rome FIR",
+    "nameFa": "منطقه اطلاعات پرواز رم",
+    "country": "Italy",
+    "countryFa": "ایتالیا",
+    "region": "Europe",
+    "lat": 41.8003,
+    "lon": 12.2389,
+    "isIran": false
+  },
+  {
+    "icao": "KZAU",
+    "name": "Chicago FIR",
+    "nameFa": "منطقه اطلاعات پرواز شیکاگو",
+    "country": "United States",
+    "countryFa": "ایالات متحده",
+    "region": "North America",
+    "lat": 41.9786,
+    "lon": -87.9048,
+    "isIran": false
+  },
+  {
+    "icao": "KZTL",
+    "name": "Atlanta FIR",
+    "nameFa": "منطقه اطلاعات پرواز آتلانتا",
+    "country": "United States",
+    "countryFa": "ایالات متحده",
+    "region": "North America",
+    "lat": 33.6367,
+    "lon": -84.4281,
+    "isIran": false
+  },
+  {
+    "icao": "CZYZ",
+    "name": "Toronto FIR",
+    "nameFa": "منطقه اطلاعات پرواز تورنتو",
+    "country": "Canada",
+    "countryFa": "کانادا",
+    "region": "North America",
+    "lat": 43.6772,
+    "lon": -79.6306,
+    "isIran": false
+  },
+  {
+    "icao": "VHHK",
+    "name": "Hong Kong FIR",
+    "nameFa": "منطقه اطلاعات پرواز هنگ‌کنگ",
+    "country": "China (Hong Kong)",
+    "countryFa": "هنگ‌کنگ",
+    "region": "East Asia",
+    "lat": 22.3089,
+    "lon": 113.9146,
+    "isIran": false
+  },
+  {
+    "icao": "RKRR",
+    "name": "Incheon FIR",
+    "nameFa": "منطقه اطلاعات پرواز اینچئون",
+    "country": "South Korea",
+    "countryFa": "کره جنوبی",
+    "region": "East Asia",
+    "lat": 37.4691,
+    "lon": 126.4505,
+    "isIran": false
+  },
+  {
+    "icao": "YMMM",
+    "name": "Melbourne FIR",
+    "nameFa": "منطقه اطلاعات پرواز ملبورن",
+    "country": "Australia",
+    "countryFa": "استرالیا",
+    "region": "Oceania",
+    "lat": -37.6733,
+    "lon": 144.8433,
+    "isIran": false
+  },
+  {
+    "icao": "SBBS",
+    "name": "Brasilia FIR",
+    "nameFa": "منطقه اطلاعات پرواز برازیلیا",
+    "country": "Brazil",
+    "countryFa": "برزیل",
+    "region": "South America",
+    "lat": -15.8692,
+    "lon": -47.9208,
+    "isIran": false
   }
 ];
 export function findAirport(q){const s=String(q||'').trim().toUpperCase();return AIRPORTS.find(a=>a.icao===s||a.iata===s)||null;}
