@@ -526,3 +526,42 @@ label.field-label {
   padding: 10px;
   margin-bottom: 8px;
 }
+
+
+/* APK parity: Material-3 style responsive navigation (mobile bottom bar / desktop rail) */
+.app-shell { max-width: 1240px; }
+.apk-nav { position: relative; }
+.nav-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
+.nav-btn::before { font-size:1.05rem; line-height:1; }
+.nav-btn[data-page="home"]::before { content:"⌂"; }
+.nav-btn[data-page="airport"]::before { content:"✈"; }
+.nav-btn[data-page="fir"]::before { content:"◉"; }
+.nav-btn[data-page="route"]::before { content:"⇢"; }
+.nav-btn[data-page="map"]::before { content:"▧"; }
+.nav-btn[data-page="country"]::before { content:"◎"; }
+.nav-btn[data-page="favorites"]::before { content:"★"; }
+.nav-btn[data-page="settings"]::before { content:"⚙"; }
+.more-trigger { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:1px solid transparent; background:transparent; color:#DDF1FA; font:600 .82rem inherit; border-radius:8px; min-height:48px; padding:6px 9px; cursor:pointer; }
+.more-trigger::before { content:"•••"; font-size:1.05rem; letter-spacing:2px; }
+.more-trigger.active, .more-trigger[aria-expanded="true"] { background:var(--ocean-blue-light); color:white; border-color:rgba(255,255,255,.3); }
+.more-menu { display:none; }
+.more-menu.open { display:flex; }
+@media (max-width:679px) {
+  .app-shell { padding:10px 10px calc(94px + env(safe-area-inset-bottom)); }
+  .apk-nav { position:fixed; z-index:1000; inset:auto 0 0; margin:0; padding:6px 5px calc(6px + env(safe-area-inset-bottom)); border-radius:16px 16px 0 0; border-bottom:0; display:flex; flex-wrap:nowrap; justify-content:space-around; gap:2px; box-shadow:0 -4px 18px rgba(8,80,112,.18); }
+  .apk-nav > .nav-btn { flex:1 1 0; min-width:0; padding:5px 2px; font-size:.66rem; white-space:nowrap; }
+  .apk-nav > .more-trigger { flex:1 1 0; min-width:0; font-size:.66rem; }
+  .more-menu.open { position:absolute; bottom:calc(100% + 8px); inset-inline-end:8px; flex-direction:column; min-width:175px; padding:6px; background:var(--ocean-blue); border:1px solid var(--ocean-border); border-radius:12px; box-shadow:0 8px 24px rgba(8,80,112,.24); }
+  .more-menu.open .nav-btn { align-items:flex-start; flex-direction:row; padding:10px 12px; }
+  .header-card { align-items:flex-start; }
+  .header-right { width:100%; justify-content:space-between; }
+}
+@media (min-width:680px) {
+  body { min-height:100vh; }
+  .app-shell { display:grid; grid-template-columns:76px minmax(0,1fr); column-gap:16px; align-items:start; }
+  .header-card, #demo-banner { grid-column:1 / -1; }
+  .apk-nav { grid-column:1; grid-row:3 / span 2; position:sticky; top:12px; margin:0; padding:8px 5px; flex-direction:column; flex-wrap:nowrap; align-items:stretch; min-height:calc(100vh - 24px); border-radius:14px; }
+  .apk-nav > .nav-btn { padding:12px 3px; min-height:66px; font-size:.67rem; }
+  .apk-nav > .more-trigger, .more-menu { display:none !important; }
+  #page-container, #disclaimer-box { grid-column:2; min-width:0; }
+}
