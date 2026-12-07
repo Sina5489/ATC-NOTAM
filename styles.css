@@ -651,3 +651,6 @@ html,body{background:#FFFFFF}.app-shell{max-width:720px}
 .home-access-btn[data-page=airport] .home-access-icon:before{content:'✈'}.home-access-btn[data-page=fir] .home-access-icon:before{content:'◎'}.home-access-btn[data-page=country] .home-access-icon:before{content:'◉'}.home-access-btn[data-page=route] .home-access-icon:before{content:'↟'}.home-access-btn[data-page=map] .home-access-icon:before{content:'◧'}.home-access-btn[data-page=favorites] .home-access-icon:before{content:'★'}.home-access-btn[data-page=settings] .home-access-icon:before{content:'⚙'}
 html[dir=rtl] .home-access-btn{text-align:right;font-family:var(--font-fa)}.home-empty-favorites{color:var(--slate-text);font-size:.86rem}
 @media(max-width:420px){.app-shell{padding:10px 10px calc(94px + env(safe-area-inset-bottom))}.header-card{padding:15px 16px}.brand-title{font-size:1.55rem}.card,.notam-card{padding:14px}.home-access-grid{gap:9px}.home-access-btn{min-height:56px;padding:9px 10px;gap:7px;font-size:.84rem}.summary-grid{gap:2px}.summary-grid .summary-box{font-size:.65rem}}
+
+/* Keep the four APK warning indicators on one line on phones. */
+@media(max-width:679px){.summary-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.summary-grid .summary-box{min-width:0;padding:7px 1px;font-size:.66rem}.summary-grid .summary-num{font-size:1.35rem}}
