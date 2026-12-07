@@ -541,7 +541,7 @@ label.field-label {
 .nav-btn[data-page="country"]::before { content:"◎"; }
 .nav-btn[data-page="favorites"]::before { content:"★"; }
 .nav-btn[data-page="settings"]::before { content:"⚙"; }
-.more-trigger { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:1px solid transparent; background:transparent; color:#DDF1FA; font:600 .82rem inherit; border-radius:8px; min-height:48px; padding:6px 9px; cursor:pointer; }
+.more-trigger { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:1px solid transparent; background:transparent; color:#DDF1FA; font:600 .82rem var(--font-en); border-radius:8px; min-height:48px; padding:6px 9px; cursor:pointer; }
 .more-trigger::before { content:"•••"; font-size:1.05rem; letter-spacing:2px; }
 .more-trigger.active, .more-trigger[aria-expanded="true"] { background:var(--ocean-blue-light); color:white; border-color:rgba(255,255,255,.3); }
 .more-menu { display:none; }
@@ -564,4 +564,9 @@ label.field-label {
   .apk-nav > .nav-btn { padding:12px 3px; min-height:66px; font-size:.67rem; }
   .apk-nav > .more-trigger, .more-menu { display:none !important; }
   #page-container, #disclaimer-box { grid-column:2; min-width:0; }
+}
+
+@media (min-width:680px) {
+  .apk-nav .more-menu { display:flex !important; flex-direction:column; gap:2px; width:100%; }
+  .apk-nav .more-menu .nav-btn { width:100%; min-height:66px; padding:12px 3px; font-size:.67rem; }
 }
