@@ -34,15 +34,18 @@
       </div>
     </header>
     <div id="demo-banner" class="banner banner-demo"></div>
-    <nav class="top-nav" aria-label="Main Navigation">
+    <nav class="top-nav apk-nav" aria-label="Main Navigation">
       <button class="nav-btn active" data-page="home" id="nav-home">Home</button>
       <button class="nav-btn" data-page="airport" id="nav-airport">Airport NOTAM</button>
       <button class="nav-btn" data-page="fir" id="nav-fir">FIR NOTAM</button>
-      <button class="nav-btn" data-page="country" id="nav-country">Country NOTAM</button>
       <button class="nav-btn" data-page="route" id="nav-route">Route Briefing</button>
       <button class="nav-btn" data-page="map" id="nav-map">NOTAM Map</button>
-      <button class="nav-btn" data-page="favorites" id="nav-favorites">Favorites</button>
-      <button class="nav-btn" data-page="settings" id="nav-settings">Settings</button>
+      <button class="more-trigger" id="nav-more" type="button" aria-expanded="false">More</button>
+      <div class="more-menu" id="nav-more-menu" aria-label="More navigation">
+        <button class="nav-btn" data-page="country" id="nav-country">Country NOTAM</button>
+        <button class="nav-btn" data-page="favorites" id="nav-favorites">Favorites</button>
+        <button class="nav-btn" data-page="settings" id="nav-settings">Settings</button>
+      </div>
     </nav>
     <main id="page-container"></main>
     <footer id="disclaimer-box" class="disclaimer-box"></footer>

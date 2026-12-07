@@ -526,3 +526,110 @@ label.field-label {
   padding: 10px;
   margin-bottom: 8px;
 }
+
+
+/* APK parity: Material-3 style responsive navigation (mobile bottom bar / desktop rail) */
+.app-shell { max-width: 1240px; }
+.apk-nav { position: relative; }
+.nav-btn { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; }
+.nav-btn::before { font-size:1.05rem; line-height:1; }
+.nav-btn[data-page="home"]::before { content:"⌂"; }
+.nav-btn[data-page="airport"]::before { content:"✈"; }
+.nav-btn[data-page="fir"]::before { content:"◉"; }
+.nav-btn[data-page="route"]::before { content:"⇢"; }
+.nav-btn[data-page="map"]::before { content:"▧"; }
+.nav-btn[data-page="country"]::before { content:"◎"; }
+.nav-btn[data-page="favorites"]::before { content:"★"; }
+.nav-btn[data-page="settings"]::before { content:"⚙"; }
+.more-trigger { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; border:1px solid transparent; background:transparent; color:#DDF1FA; font:600 .82rem var(--font-en); border-radius:8px; min-height:48px; padding:6px 9px; cursor:pointer; }
+.more-trigger::before { content:"•••"; font-size:1.05rem; letter-spacing:2px; }
+.more-trigger.active, .more-trigger[aria-expanded="true"] { background:var(--ocean-blue-light); color:white; border-color:rgba(255,255,255,.3); }
+.more-menu { display:none; }
+.more-menu.open { display:flex; }
+@media (max-width:679px) {
+  .app-shell { padding:10px 10px calc(94px + env(safe-area-inset-bottom)); }
+  .apk-nav { position:fixed; z-index:1000; inset:auto 0 0; margin:0; padding:6px 5px calc(6px + env(safe-area-inset-bottom)); border-radius:16px 16px 0 0; border-bottom:0; display:flex; flex-wrap:nowrap; justify-content:space-around; gap:2px; box-shadow:0 -4px 18px rgba(8,80,112,.18); }
+  .apk-nav > .nav-btn { flex:1 1 0; min-width:0; padding:5px 2px; font-size:.66rem; white-space:nowrap; }
+  .apk-nav > .more-trigger { flex:1 1 0; min-width:0; font-size:.66rem; }
+  .more-menu.open { position:absolute; bottom:calc(100% + 8px); inset-inline-end:8px; flex-direction:column; min-width:175px; padding:6px; background:var(--ocean-blue); border:1px solid var(--ocean-border); border-radius:12px; box-shadow:0 8px 24px rgba(8,80,112,.24); }
+  .more-menu.open .nav-btn { align-items:flex-start; flex-direction:row; padding:10px 12px; }
+  .header-card { align-items:flex-start; }
+  .header-right { width:100%; justify-content:space-between; }
+}
+@media (min-width:680px) {
+  body { min-height:100vh; }
+  .app-shell { display:grid; grid-template-columns:76px minmax(0,1fr); column-gap:16px; align-items:start; }
+  .header-card, #demo-banner { grid-column:1 / -1; }
+  .apk-nav { grid-column:1; grid-row:3 / span 2; position:sticky; top:12px; margin:0; padding:8px 5px; flex-direction:column; flex-wrap:nowrap; align-items:stretch; min-height:calc(100vh - 24px); border-radius:14px; }
+  .apk-nav > .nav-btn { padding:12px 3px; min-height:66px; font-size:.67rem; }
+  .apk-nav > .more-trigger, .more-menu { display:none !important; }
+  #page-container, #disclaimer-box { grid-column:2; min-width:0; }
+}
+
+@media (min-width:680px) {
+  .apk-nav .more-menu { display:flex !important; flex-direction:column; gap:2px; width:100%; }
+  .apk-nav .more-menu .nav-btn { width:100%; min-height:66px; padding:12px 3px; font-size:.67rem; }
+}
+
+/* Screen/component parity pass based on native Compose Card, Surface and TextField */
+:root { --material-card-radius:16px; --material-control-radius:12px; }
+.card, .notam-card { border-radius:var(--material-card-radius); padding:16px; box-shadow:0 1px 3px rgba(27,43,58,.07),0 3px 8px rgba(27,43,58,.035); }
+.card h2, .card h3 { font-size:1rem; line-height:1.45; letter-spacing:.01em; }
+.input, select.input, textarea.input { min-height:48px; border-radius:var(--material-control-radius); background:#FAF9FD; border:1px solid #CBC1E0; transition:border-color .16s,box-shadow .16s,background .16s; }
+.input:focus, select.input:focus, textarea.input:focus { outline:none; border:2px solid var(--ocean-blue); padding:9px 11px; background:#fff; box-shadow:0 0 0 3px rgba(14,108,148,.10); }
+.btn { border-radius:12px; min-height:44px; box-shadow:0 1px 2px rgba(8,80,112,.12); transition:transform .12s,background .12s,box-shadow .12s; }
+.btn:active { transform:translateY(1px); box-shadow:none; }
+.btn-outline { box-shadow:none; }
+.chip, .suggest-item { border-radius:12px; }
+.summary-box { border-radius:14px; }
+.meta-strip { border-radius:12px; gap:8px 12px; }
+.interp-box, .snowtam-box, .ashtam-box, .raw-notam { border-radius:12px; padding:12px; }
+.raw-notam { background:#FAF9FD; border-color:#CBC1E0; overflow-wrap:anywhere; }
+.provider-card { border-radius:14px; padding:12px; }
+#notam-map-container { border-radius:16px; overflow:hidden; min-height:280px; }
+.disclaimer-box { border-radius:16px; }
+@media (max-width:679px) {
+  .card, .notam-card { padding:14px; }
+  .summary-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .search-row .btn { flex:0 0 auto; }
+}
+@media (prefers-reduced-motion: reduce) { *,*::before,*::after { transition:none !important; scroll-behavior:auto !important; } }
+
+/* Route briefing sections: native Android section headers + item counters */
+.route-section { margin:0 0 12px; }
+.route-section-header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 14px; border:1px solid var(--border-sky); border-radius:14px; margin-bottom:8px; }
+.route-section-header h3 { margin:0; color:var(--turquoise-dark); font-size:.98rem; font-weight:700; }
+.route-section-count { display:inline-flex; align-items:center; justify-content:center; min-width:30px; min-height:28px; padding:3px 9px; border-radius:999px; background:rgba(255,255,255,.72); border:1px solid rgba(14,108,148,.18); color:var(--ocean-blue-dark); font-size:.8rem; font-weight:800; }
+.route-empty { padding:12px 14px; border:1px solid var(--border-sky); border-radius:12px; color:var(--slate-text); font-size:.86rem; }
+.route-section-header.card-cream,.route-empty.card-cream { background:var(--card-cream-bg); border-color:var(--card-cream-bd); }
+.route-section-header.card-green,.route-empty.card-green { background:var(--card-green-bg); border-color:var(--card-green-bd); }
+.route-section-header.card-turquoise,.route-empty.card-turquoise { background:var(--card-turquoise-bg); border-color:var(--card-turquoise-bd); }
+.route-section-header.card-purple,.route-empty.card-purple { background:var(--card-purple-bg); border-color:var(--card-purple-bd); }
+
+
+/* Airport / FIR directory details: Android catalog metadata presentation */
+.directory-detail-card { display:block !important; }
+.directory-detail-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.directory-subtitle { color:var(--slate-text); font-size:.86rem; margin-top:3px; }
+.directory-meta-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:13px; }
+.directory-meta-grid > div { min-width:0; padding:9px 10px; border:1px solid rgba(14,108,148,.14); background:rgba(255,255,255,.55); border-radius:10px; }
+.directory-meta-grid small,.directory-related small { display:block; color:var(--slate-text); font-size:.7rem; margin-bottom:3px; }
+.directory-meta-grid strong { display:block; font-size:.8rem; overflow-wrap:anywhere; }
+.directory-retrieved { color:var(--slate-text); font-size:.72rem; margin-top:12px; padding-top:8px; border-top:1px solid rgba(14,108,148,.14); }
+.directory-related { margin-top:12px; }
+@media(min-width:680px) { .directory-meta-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:360px) { .directory-meta-grid { grid-template-columns:1fr; } }
+
+/* Country directory and NOTAM overview */
+.country-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin-top:11px;max-height:250px;overflow:auto}.country-option{display:flex;justify-content:space-between;align-items:center;gap:7px;min-width:0;padding:9px 10px;border:1px solid rgba(14,108,148,.16);border-radius:10px;background:rgba(255,255,255,.58);color:inherit;text-align:start;cursor:pointer;font:inherit}.country-option span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.82rem}.country-option small,.country-stat-grid small{color:var(--slate-text);font-size:.7rem}.country-option.active{background:rgba(29,157,184,.15);border-color:var(--ocean-blue);font-weight:700}.country-no-match{grid-column:1/-1;padding:12px;color:var(--slate-text);text-align:center}.country-count,.country-code-badge{padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.62);color:var(--ocean-blue);font-weight:700}.country-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:13px}.country-stat-grid>div{padding:10px;border-radius:10px;background:rgba(255,255,255,.58);border:1px solid rgba(14,108,148,.13)}.country-stat-grid strong{display:block;font-size:1.15rem;color:var(--ocean-blue)}.country-stat-grid small{display:block}.country-notam-heading{display:flex;justify-content:space-between;align-items:center;padding:5px 3px 9px;font-size:.88rem}.country-notam-heading span{color:var(--ocean-blue);font-weight:700}@media(min-width:680px){.country-options{grid-template-columns:repeat(3,minmax(0,1fr))}.country-stat-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Route briefing autocomplete */
+.route-field{position:relative;min-width:0}.route-suggestions{position:absolute;z-index:20;top:100%;left:0;right:0;max-height:230px;overflow:auto;background:var(--card-bg,#fff);border:1px solid rgba(14,108,148,.22);border-radius:0 0 11px 11px;box-shadow:0 8px 20px rgba(20,50,70,.14)}.route-suggestion{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border:0;border-bottom:1px solid rgba(14,108,148,.1);background:transparent;color:inherit;text-align:start;font:inherit;cursor:pointer}.route-suggestion:last-child{border-bottom:0}.route-suggestion strong{white-space:nowrap}.route-suggestion span{font-size:.76rem;color:var(--slate-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.route-field .input{width:100%}
+
+/* Consistent badge treatment for configured provider and saved-item counts. */
+.badge-CONFIGURED { background:var(--green-bg); color:var(--green-fg); border-color:var(--green-bd); }
+/* Visible keyboard focus for navigation and actionable cards. */
+.nav-btn:focus-visible, .more-trigger:focus-visible, .btn:focus-visible,
+.favorite-open:focus-visible, .fav-del:focus-visible, .route-suggestion:focus-visible {
+  outline:3px solid rgba(14,108,148,.42); outline-offset:2px;
+}

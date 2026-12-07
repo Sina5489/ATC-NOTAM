@@ -1,0 +1,9 @@
+{
+  "name": "atc-notam-pwa",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "check": "node --check app.js && node --check js/api-client.js && node --check js/i18n.js && node --check js/map.js && node --check js/notam-parser.js && node --check js/storage.js && node --check js/airports-db.js",
+    "test:catalog": "node scripts/validate-catalog.mjs"
+  }
+}
