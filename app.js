@@ -320,32 +320,44 @@ async function renderPage() {
     const res = state.airportResult;
     const filtered = filterList(res.notams || []);
     const isFav = getFavorites().some((f) => f.key === `AIRPORT:${res.queryTarget}`);
-    const suggestions = (state.airportQuery.trim() && state.airportQuery.trim().toUpperCase() !== res.queryTarget)
-      ? searchAirports(state.airportQuery).slice(0, 5) : [];
+    const ap = findAirport(res.queryTarget);
+    const suggestions = state.airportQuery.trim() ? searchAirports(state.airportQuery).filter(a => a.icao !== res.queryTarget).slice(0, 5) : [];
+    const suggestionHtml = (items) => items.map(a => `
+      <button class="suggest-item quick-icao" data-icao="${a.icao}">
+        <span><strong class="ltr-isolated">${a.icao} (${a.iata || '---'}) — ${state.lang === 'fa' ? a.nameFa : a.name}</strong><br/><small>${state.lang === 'fa' ? a.cityFa : a.city} • ${state.lang === 'fa' ? a.countryFa : a.country} • FIR ${a.fir}</small></span>
+        <span>✈</span>
+      </button>`).join('');
+    const quickCodes = ['OIIE', 'OIII', 'OISS', 'OIMM', 'OMDB', 'OMAA', 'EGLL', 'KJFK', 'EDDF', 'LFPG', 'WSSS', 'RJTT'];
 
     root.innerHTML = `
       <div class="card card-purple">
         <h3>${t().nav.airport}</h3>
         <div class="search-row">
-          <input id="ap-input" class="input" value="${state.airportQuery}" placeholder="${t().labels.searchPlaceholder}" />
+          <input id="ap-input" class="input" value="${state.airportQuery}" placeholder="${t().labels.searchPlaceholder}" autocomplete="off" />
           <button id="ap-btn" class="btn">${t().labels.fetchBtn}</button>
         </div>
-        ${suggestions.length ? `
-          <div class="suggest-list">
-            ${suggestions.map((a) => `<button class="suggest-item quick-icao" data-icao="${a.icao}"><span class="ltr-isolated">${a.icao} (${a.iata || '---'}) — ${a.name}</span><span>${a.country}</span></button>`).join('')}
-          </div>` : ''}
-        <div class="chip-row">
-          ${['OIIE', 'OIII', 'OISS', 'OIMM', 'OMDB', 'OMAA', 'EGLL', 'KJFK', 'EDDF', 'LFPG', 'WSSS', 'RJTT'].map((c) => `<button class="chip quick-icao" data-icao="${c}">${c}</button>`).join('')}
-        </div>
+        <div id="ap-suggestions" class="suggest-list">${suggestionHtml(suggestions)}</div>
+        <div class="chip-row">${quickCodes.map(code => `<button class="chip quick-icao" data-icao="${code}">${code}</button>`).join('')}</div>
       </div>
 
-      <div class="card card-cream" style="display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <div class="ltr-isolated"><strong>${res.title}</strong></div>
-          <div style="font-size:0.85rem; color:var(--slate-text);">${res.subtitle}</div>
-          <div class="ltr-isolated" style="font-size:0.78rem; margin-top:4px;">${t().labels.retrieved}: ${res.retrievalTimestampUtc} &bull; ${res.source}</div>
+      <div class="card card-cream directory-detail-card">
+        <div class="directory-detail-heading">
+          <div>
+            <div class="ltr-isolated"><strong>${res.title}</strong></div>
+            <div class="directory-subtitle">${res.subtitle}</div>
+          </div>
+          <button id="ap-fav" class="btn btn-outline" aria-label="Favorite airport">${isFav ? '★' : '☆'}</button>
         </div>
-        <button id="ap-fav" class="btn btn-outline">${isFav ? '&#9733;' : '&#9734;'}</button>
+        ${ap ? `
+          <div class="directory-meta-grid">
+            <div><small>${state.lang === 'fa' ? 'کد فرودگاه' : 'ICAO / IATA'}</small><strong class="ltr-isolated">${ap.icao} / ${ap.iata || '—'}</strong></div>
+            <div><small>${state.lang === 'fa' ? 'شهر / کشور' : 'City / Country'}</small><strong>${state.lang === 'fa' ? ap.cityFa + '، ' + ap.countryFa : ap.city + ', ' + ap.country}</strong></div>
+            <div><small>${state.lang === 'fa' ? 'منطقه' : 'Region'}</small><strong>${ap.region}</strong></div>
+            <div><small>${state.lang === 'fa' ? 'ارتفاع از سطح دریا' : 'Field Elevation'}</small><strong class="ltr-isolated">${ap.elevationFt.toLocaleString()} ft</strong></div>
+            <div><small>FIR</small><strong class="ltr-isolated"><button class="chip quick-fir" data-fir="${ap.fir}">${ap.fir}</button></strong></div>
+            <div><small>${state.lang === 'fa' ? 'مختصات' : 'Coordinates'}</small><strong class="ltr-isolated">${ap.lat.toFixed(4)}, ${ap.lon.toFixed(4)}</strong></div>
+          </div>` : ''}
+        <div class="ltr-isolated directory-retrieved">${t().labels.retrieved}: ${res.retrievalTimestampUtc} • ${res.source}</div>
       </div>
 
       ${res.iranDisconnected ? `<div class="banner banner-iran">${t().iranNotConnected}</div>` : ''}
@@ -353,10 +365,18 @@ async function renderPage() {
       <div>${filtered.length ? filtered.map((n, i) => renderNotamCardHtml(n, i + 3)).join('') : (!res.iranDisconnected ? `<div class="card card-turquoise">${t().labels.noResults}</div>` : '')}</div>
     `;
 
-    document.getElementById('ap-input').oninput = (e) => { state.airportQuery = e.target.value; };
-    document.getElementById('ap-btn').onclick = () => openAirport(document.getElementById('ap-input').value);
+    const apInput = document.getElementById('ap-input');
+    apInput.oninput = (e) => {
+      state.airportQuery = e.target.value;
+      const box = document.getElementById('ap-suggestions');
+      const matches = state.airportQuery.trim() ? searchAirports(state.airportQuery).filter(a => a.icao !== res.queryTarget).slice(0, 5) : [];
+      box.innerHTML = suggestionHtml(matches);
+      box.querySelectorAll('.quick-icao').forEach(b => b.onclick = () => openAirport(b.dataset.icao));
+    };
+    document.getElementById('ap-btn').onclick = () => openAirport(apInput.value);
     document.getElementById('ap-fav').onclick = () => { toggleFavorite({ key: `AIRPORT:${res.queryTarget}`, type: 'AIRPORT', title: res.queryTarget }); renderPage(); };
-    root.querySelectorAll('.quick-icao').forEach((b) => b.onclick = () => openAirport(b.dataset.icao));
+    root.querySelectorAll('.quick-icao').forEach(b => b.onclick = () => openAirport(b.dataset.icao));
+    root.querySelectorAll('.quick-fir').forEach(b => b.onclick = () => openFir(b.dataset.fir));
     bindFilterHandlers();
     bindCopyHandlers();
   } else if (state.page === 'fir') {
@@ -364,35 +384,64 @@ async function renderPage() {
     const res = state.firResult;
     const filtered = filterList(res.notams || []);
     const isFav = getFavorites().some((f) => f.key === `FIR:${res.queryTarget}`);
+    const fir = FIRS.find(x => x.icao === res.queryTarget);
+    const relatedAirports = fir ? AIRPORTS.filter(a => a.fir === fir.icao) : [];
+    const suggestionHtml = (items) => items.map(x => `
+      <button class="suggest-item quick-fir" data-fir="${x.icao}">
+        <span><strong class="ltr-isolated">${x.icao} — ${state.lang === 'fa' ? x.nameFa : x.name}</strong><br/><small>${state.lang === 'fa' ? x.countryFa : x.country} • ${x.region}</small></span>
+        <span>◉</span>
+      </button>`).join('');
+    const suggestions = state.firQuery.trim() ? searchFirs(state.firQuery).filter(x => x.icao !== res.queryTarget).slice(0, 5) : [];
 
     root.innerHTML = `
       <div class="card card-purple">
         <h3>${t().nav.fir}</h3>
         <div class="search-row">
-          <input id="fir-input" class="input" value="${state.firQuery}" />
+          <input id="fir-input" class="input" value="${state.firQuery}" placeholder="OIIX, ORBB, OMAE, LTAA, EDGG..." autocomplete="off" />
           <button id="fir-btn" class="btn">${t().labels.fetchBtn}</button>
         </div>
-        <div class="chip-row">
-          ${['OIIX', 'OMAE', 'ORBB', 'LTAA', 'EDGG', 'EGTT', 'KZNY', 'LFFF', 'WSJC', 'RJJJ'].map((f) => `<button class="chip quick-fir" data-fir="${f}">${f}</button>`).join('')}
-        </div>
+        <div id="fir-suggestions" class="suggest-list">${suggestionHtml(suggestions)}</div>
+        <div class="chip-row">${FIRS.map(x => `<button class="chip quick-fir" data-fir="${x.icao}">${x.icao}</button>`).join('')}</div>
       </div>
 
-      <div class="card card-cream" style="display:flex; justify-content:space-between; align-items:center;">
-        <div>
-          <strong class="ltr-isolated">${res.title}</strong>
-          <div style="font-size:0.85rem; color:var(--slate-text);">${res.subtitle}</div>
-          <div class="ltr-isolated" style="font-size:0.78rem; margin-top:4px;">${t().labels.retrieved}: ${res.retrievalTimestampUtc}</div>
+      <div class="card card-cream directory-detail-card">
+        <div class="directory-detail-heading">
+          <div>
+            <strong class="ltr-isolated">${res.title}</strong>
+            <div class="directory-subtitle">${res.subtitle}</div>
+          </div>
+          <button id="fir-fav" class="btn btn-outline" aria-label="Favorite FIR">${isFav ? '★' : '☆'}</button>
         </div>
-        <button id="fir-fav" class="btn btn-outline">${isFav ? '&#9733;' : '&#9734;'}</button>
+        ${fir ? `
+          <div class="directory-meta-grid">
+            <div><small>FIR</small><strong class="ltr-isolated">${fir.icao}</strong></div>
+            <div><small>${state.lang === 'fa' ? 'کشور' : 'Country'}</small><strong>${state.lang === 'fa' ? fir.countryFa : fir.country}</strong></div>
+            <div><small>${state.lang === 'fa' ? 'منطقه' : 'Region'}</small><strong>${fir.region}</strong></div>
+            <div><small>${state.lang === 'fa' ? 'فرودگاه‌های مرتبط' : 'Catalog Airports'}</small><strong>${relatedAirports.length}</strong></div>
+            <div><small>${state.lang === 'fa' ? 'مختصات مرجع' : 'Reference Coordinates'}</small><strong class="ltr-isolated">${fir.lat.toFixed(4)}, ${fir.lon.toFixed(4)}</strong></div>
+          </div>
+          ${relatedAirports.length ? `<div class="directory-related"><small>${state.lang === 'fa' ? 'فرودگاه‌های این FIR' : 'Airports in this FIR'}</small><div class="chip-row">${relatedAirports.map(a => `<button class="chip quick-icao" data-icao="${a.icao}">${a.icao} • ${a.iata}</button>`).join('')}</div></div>` : ''}
+        ` : ''}
+        <div class="ltr-isolated directory-retrieved">${t().labels.retrieved}: ${res.retrievalTimestampUtc}</div>
       </div>
 
       ${res.iranDisconnected ? `<div class="banner banner-iran">${t().iranNotConnected}</div>` : ''}
       ${renderFilterBox(2)}
-      <div>${filtered.map((n, i) => renderNotamCardHtml(n, i + 3)).join('')}</div>
+      <div>${filtered.length ? filtered.map((n, i) => renderNotamCardHtml(n, i + 3)).join('') : (!res.iranDisconnected ? `<div class="card card-turquoise">${t().labels.noResults}</div>` : '')}</div>
     `;
-    document.getElementById('fir-btn').onclick = () => openFir(document.getElementById('fir-input').value);
+
+    const firInput = document.getElementById('fir-input');
+    firInput.oninput = (e) => {
+      state.firQuery = e.target.value;
+      const box = document.getElementById('fir-suggestions');
+      const matches = state.firQuery.trim() ? searchFirs(state.firQuery).filter(x => x.icao !== res.queryTarget).slice(0, 5) : [];
+      box.innerHTML = suggestionHtml(matches);
+      box.querySelectorAll('.quick-fir').forEach(b => b.onclick = () => openFir(b.dataset.fir));
+    };
+    document.getElementById('fir-btn').onclick = () => openFir(firInput.value);
     document.getElementById('fir-fav').onclick = () => { toggleFavorite({ key: `FIR:${res.queryTarget}`, type: 'FIR', title: res.queryTarget }); renderPage(); };
-    root.querySelectorAll('.quick-fir').forEach((b) => b.onclick = () => openFir(b.dataset.fir));
+    root.querySelectorAll('.quick-fir').forEach(b => b.onclick = () => openFir(b.dataset.fir));
+    root.querySelectorAll('.quick-icao').forEach(b => b.onclick = () => openAirport(b.dataset.icao));
     bindFilterHandlers();
     bindCopyHandlers();
   } else if (state.page === 'country') {
@@ -629,7 +678,7 @@ function bindFilterHandlers() {
   const toggleBtn = document.getElementById('toggle-filters-btn');
   if (toggleBtn) toggleBtn.onclick = () => { state.filtersExpanded = !state.filtersExpanded; renderPage(); };
   const clearBtn = document.getElementById('clear-filters-btn');
-  if (clearBtn) clearBtn.onclick = () => { state.selectedCategories.clear(); renderPage(); };
+  if (clearBtn) clearBtn.onclick = () => { state.selectedCategories.clear(); state.selectedValidities = new Set(['ACTIVE', 'FUTURE']); renderPage(); };
   document.querySelectorAll('[data-cat]').forEach((b) => {
     b.onclick = () => {
       const id = b.dataset.cat;
