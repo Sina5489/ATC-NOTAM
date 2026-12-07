@@ -625,3 +625,11 @@ label.field-label {
 
 /* Route briefing autocomplete */
 .route-field{position:relative;min-width:0}.route-suggestions{position:absolute;z-index:20;top:100%;left:0;right:0;max-height:230px;overflow:auto;background:var(--card-bg,#fff);border:1px solid rgba(14,108,148,.22);border-radius:0 0 11px 11px;box-shadow:0 8px 20px rgba(20,50,70,.14)}.route-suggestion{display:flex;width:100%;align-items:center;justify-content:space-between;gap:8px;padding:9px 11px;border:0;border-bottom:1px solid rgba(14,108,148,.1);background:transparent;color:inherit;text-align:start;font:inherit;cursor:pointer}.route-suggestion:last-child{border-bottom:0}.route-suggestion strong{white-space:nowrap}.route-suggestion span{font-size:.76rem;color:var(--slate-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.route-field .input{width:100%}
+
+/* Consistent badge treatment for configured provider and saved-item counts. */
+.badge-CONFIGURED { background:var(--green-bg); color:var(--green-fg); border-color:var(--green-bd); }
+/* Visible keyboard focus for navigation and actionable cards. */
+.nav-btn:focus-visible, .more-trigger:focus-visible, .btn:focus-visible,
+.favorite-open:focus-visible, .fav-del:focus-visible, .route-suggestion:focus-visible {
+  outline:3px solid rgba(14,108,148,.42); outline-offset:2px;
+}
