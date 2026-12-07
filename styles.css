@@ -605,3 +605,17 @@ label.field-label {
 .route-section-header.card-green,.route-empty.card-green { background:var(--card-green-bg); border-color:var(--card-green-bd); }
 .route-section-header.card-turquoise,.route-empty.card-turquoise { background:var(--card-turquoise-bg); border-color:var(--card-turquoise-bd); }
 .route-section-header.card-purple,.route-empty.card-purple { background:var(--card-purple-bg); border-color:var(--card-purple-bd); }
+
+
+/* Airport / FIR directory details: Android catalog metadata presentation */
+.directory-detail-card { display:block !important; }
+.directory-detail-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.directory-subtitle { color:var(--slate-text); font-size:.86rem; margin-top:3px; }
+.directory-meta-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:13px; }
+.directory-meta-grid > div { min-width:0; padding:9px 10px; border:1px solid rgba(14,108,148,.14); background:rgba(255,255,255,.55); border-radius:10px; }
+.directory-meta-grid small,.directory-related small { display:block; color:var(--slate-text); font-size:.7rem; margin-bottom:3px; }
+.directory-meta-grid strong { display:block; font-size:.8rem; overflow-wrap:anywhere; }
+.directory-retrieved { color:var(--slate-text); font-size:.72rem; margin-top:12px; padding-top:8px; border-top:1px solid rgba(14,108,148,.14); }
+.directory-related { margin-top:12px; }
+@media(min-width:680px) { .directory-meta-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:360px) { .directory-meta-grid { grid-template-columns:1fr; } }
