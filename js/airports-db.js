@@ -1,4 +1,4 @@
-// Small verified starter directory. Expand from an authoritative ICAO dataset before operational use.
+// Airport/FIR lookup directory aligned with the bundled Android app's airport catalog. It is for search suggestions only; it does not assert NOTAM coverage.
 export const AIRPORTS = [
 {icao:'OIIE',iata:'IKA',name:'Imam Khomeini International',city:'Tehran',cityFa:'تهران',country:'Iran',countryFa:'ایران',fir:'OIIX'},
 {icao:'OIII',iata:'THR',name:'Mehrabad International',city:'Tehran',cityFa:'تهران',country:'Iran',countryFa:'ایران',fir:'OIIX'},
@@ -7,6 +7,13 @@ export const AIRPORTS = [
 {icao:'OIKB',iata:'BND',name:'Bandar Abbas International',city:'Bandar Abbas',cityFa:'بندرعباس',country:'Iran',countryFa:'ایران',fir:'OIIX'},
 {icao:'OIFM',iata:'IFN',name:'Isfahan International',city:'Isfahan',cityFa:'اصفهان',country:'Iran',countryFa:'ایران',fir:'OIIX'},
 {icao:'OITT',iata:'TBZ',name:'Tabriz International',city:'Tabriz',cityFa:'تبریز',country:'Iran',countryFa:'ایران',fir:'OIIX'},
+{icao:'OIAW',iata:'AWZ',name:'Ahvaz Qasem Soleimani International',city:'Ahvaz',cityFa:'اهواز',country:'Iran',countryFa:'ایران',fir:'OIIX'},
+{icao:'OIBK',iata:'KIH',name:'Kish Island International',city:'Kish',cityFa:'کیش',country:'Iran',countryFa:'ایران',fir:'OIIX'},
+{icao:'OIKQ',iata:'GSM',name:'Qeshm International',city:'Qeshm',cityFa:'قشم',country:'Iran',countryFa:'ایران',fir:'OIIX'},
+{icao:'OIBB',iata:'BUZ',name:'Bushehr Airport',city:'Bushehr',cityFa:'بوشهر',country:'Iran',countryFa:'ایران',fir:'OIIX'},
+{icao:'OIGG',iata:'RAS',name:'Rasht Sardar Jangal',city:'Rasht',cityFa:'رشت',country:'Iran',countryFa:'ایران',fir:'OIIX'},
+{icao:'OIKK',iata:'KER',name:'Kerman Ayatollah Hashemi Rafsanjani',city:'Kerman',cityFa:'کرمان',country:'Iran',countryFa:'ایران',fir:'OIIX'},
+{icao:'OIZH',iata:'ZAH',name:'Zahedan International',city:'Zahedan',cityFa:'زاهدان',country:'Iran',countryFa:'ایران',fir:'OIIX'},
 {icao:'OMDB',iata:'DXB',name:'Dubai International',city:'Dubai',cityFa:'دبی',country:'United Arab Emirates',countryFa:'امارات متحده عربی',fir:'OMAE'},
 {icao:'OMAA',iata:'AUH',name:'Zayed International',city:'Abu Dhabi',cityFa:'ابوظبی',country:'United Arab Emirates',countryFa:'امارات متحده عربی',fir:'OMAE'},
 {icao:'EGLL',iata:'LHR',name:'London Heathrow',city:'London',cityFa:'لندن',country:'United Kingdom',countryFa:'بریتانیا',fir:'EGTT'},
