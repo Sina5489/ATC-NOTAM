@@ -475,10 +475,10 @@ async function renderPage() {
       <div class="card card-purple">
         <h3>${t().nav.route}</h3>
         <div class="form-grid">
-          <div><label class="field-label">${t().labels.departure}</label><input id="r-dep" class="input" value="${state.routeDep}" /></div>
-          <div><label class="field-label">${t().labels.destination}</label><input id="r-dest" class="input" value="${state.routeDest}" /></div>
-          <div><label class="field-label">${t().labels.alternate}</label><input id="r-alt" class="input" value="${state.routeAlt}" /></div>
-          <div><label class="field-label">${t().labels.firs}</label><input id="r-firs" class="input" value="${state.routeFirs}" /></div>
+          <div class="route-field"><label class="field-label">${t().labels.departure}</label><input id="r-dep" class="input" value="${state.routeDep}" placeholder="ICAO (e.g. OIIE)" autocomplete="off"/><div id="r-dep-options" class="route-suggestions"></div></div>
+          <div class="route-field"><label class="field-label">${t().labels.destination}</label><input id="r-dest" class="input" value="${state.routeDest}" placeholder="ICAO (e.g. OISS)" autocomplete="off"/><div id="r-dest-options" class="route-suggestions"></div></div>
+          <div class="route-field"><label class="field-label">${t().labels.alternate}</label><input id="r-alt" class="input" value="${state.routeAlt}" placeholder="Optional ICAO" autocomplete="off"/><div id="r-alt-options" class="route-suggestions"></div></div>
+          <div class="route-field"><label class="field-label">${t().labels.firs}</label><input id="r-firs" class="input" value="${state.routeFirs}" placeholder="OIIX, OMAE, ORBB..." autocomplete="off"/><div id="r-fir-options" class="route-suggestions"></div></div>
         </div>
         <div style="margin-bottom:10px;">
           <label class="field-label">${t().labels.plannedDep}</label>
@@ -501,16 +501,44 @@ async function renderPage() {
         ${renderRouteSectionHtml('4. ' + t().labels.alternate, rb.alt ? rb.alt.queryTarget : '-', rb.alt ? rb.alt.notams : [], 'card-purple', 0)}
       ` : ''}
     `;
+    const bindAirportSuggest = (inputId, boxId) => {
+      const input = document.getElementById(inputId);
+      const box = document.getElementById(boxId);
+      input.oninput = () => {
+        const q = input.value.trim();
+        const matches = q ? searchAirports(q).slice(0, 6) : [];
+        box.innerHTML = matches.map(a => `<button type="button" class="route-suggestion" data-code="${a.icao}"><strong class="ltr-isolated">${a.icao} / ${a.iata}</strong><span>${state.lang === 'fa' ? a.cityFa + '، ' + a.countryFa : a.city + ', ' + a.country}</span></button>`).join('');
+        box.querySelectorAll('button').forEach(b => b.onclick = () => { input.value = b.dataset.code; box.innerHTML = ''; });
+      };
+      input.onblur = () => setTimeout(() => { box.innerHTML = ''; }, 180);
+    };
+    bindAirportSuggest('r-dep', 'r-dep-options');
+    bindAirportSuggest('r-dest', 'r-dest-options');
+    bindAirportSuggest('r-alt', 'r-alt-options');
+    const firInput = document.getElementById('r-firs');
+    const firBox = document.getElementById('r-fir-options');
+    firInput.oninput = () => {
+      const q = firInput.value.split(/[,,\s]+/).pop().trim();
+      const matches = q ? searchFirs(q).slice(0, 6) : [];
+      firBox.innerHTML = matches.map(f => `<button type="button" class="route-suggestion" data-code="${f.icao}"><strong class="ltr-isolated">${f.icao}</strong><span>${state.lang === 'fa' ? f.nameFa : f.name}</span></button>`).join('');
+      firBox.querySelectorAll('button').forEach(b => b.onclick = () => {
+        const parts = firInput.value.split(',').map(x => x.trim()).filter(Boolean);
+        parts.pop(); parts.push(b.dataset.code); firInput.value = [...new Set(parts)].join(', '); firBox.innerHTML = '';
+      });
+    };
+    firInput.onblur = () => setTimeout(() => { firBox.innerHTML = ''; }, 180);
     document.getElementById('r-gen').onclick = async () => {
       state.routeDep = document.getElementById('r-dep').value.trim().toUpperCase();
       state.routeDest = document.getElementById('r-dest').value.trim().toUpperCase();
       state.routeAlt = document.getElementById('r-alt').value.trim().toUpperCase();
       state.routeFirs = document.getElementById('r-firs').value.trim().toUpperCase();
       state.routePlannedDep = document.getElementById('r-planned').value.trim();
+      if (!/^[A-Z]{4}$/.test(state.routeDep) || !/^[A-Z]{4}$/.test(state.routeDest) || (state.routeAlt && !/^[A-Z]{4}$/.test(state.routeAlt))) { alert(state.lang === 'fa' ? 'کد فرودگاه مبدأ، مقصد و جایگزین باید چهارحرفی ICAO باشد.' : 'Departure, destination and alternate must use four-letter ICAO codes.'); return; }
       const dep = await fetchAirportNotams(state.routeDep);
       const dest = await fetchAirportNotams(state.routeDest);
       const alt = state.routeAlt ? await fetchAirportNotams(state.routeAlt) : null;
       const firList = state.routeFirs.split(/[,\s]+/).filter(Boolean);
+      if (firList.some(f => !/^[A-Z]{4}$/.test(f))) { alert(state.lang === 'fa' ? 'کد هر FIR باید چهارحرفی باشد.' : 'Each FIR must be a four-letter code.'); return; }
       const enroute = [];
       const warnings = [];
       if (dep.iranDisconnected) warnings.push(`Departure ${state.routeDep}: ${t().iranNotConnected}`);
