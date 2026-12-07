@@ -181,6 +181,22 @@ function renderFilterBox(cardIndex = 2) {
   `;
 }
 
+function renderRouteSectionHtml(title, target, items, colorClass, cardIndex) {
+  const list = Array.isArray(items) ? items : [];
+  const heading = target ? `${title} (${target})` : title;
+  return `
+    <section class="route-section" aria-label="${heading}">
+      <div class="route-section-header ${colorClass}">
+        <h3>${heading}</h3>
+        <span class="route-section-count ltr-isolated">${list.length}</span>
+      </div>
+      ${list.length
+        ? list.map((n, i) => renderNotamCardHtml(n, i + cardIndex)).join('')
+        : `<div class="route-empty ${colorClass}">${t().labels.noResults}</div>`}
+    </section>
+  `;
+}
+
 function filterList(items) {
   return items.filter((n) => {
     const valOk = state.selectedValidities.has(n.validity);
@@ -436,10 +452,10 @@ async function renderPage() {
           <div class="ltr-isolated" style="margin:4px 0;">${state.routeDep} &rarr; ${state.routeDest}${state.routeAlt ? ` (ALT: ${state.routeAlt})` : ''} &bull; FIRs: ${state.routeFirs}</div>
           ${rb.warnings.map((w) => `<div>&bull; ${w}</div>`).join('')}
         </div>
-        <div class="card card-cream"><h3>1. ${t().labels.departure} (${rb.dep.queryTarget})</h3>${rb.dep.notams.map((n, i) => renderNotamCardHtml(n, i + 1)).join('') || t().labels.noResults}</div>
-        <div class="card card-green"><h3>2. ${t().labels.firs}</h3>${rb.enroute.map((n, i) => renderNotamCardHtml(n, i + 2)).join('') || t().labels.noResults}</div>
-        <div class="card card-turquoise"><h3>3. ${t().labels.destination} (${rb.dest.queryTarget})</h3>${rb.dest.notams.map((n, i) => renderNotamCardHtml(n, i + 3)).join('') || t().labels.noResults}</div>
-        <div class="card card-purple"><h3>4. ${t().labels.alternate} (${rb.alt ? rb.alt.queryTarget : '-'})</h3>${rb.alt ? (rb.alt.notams.map((n, i) => renderNotamCardHtml(n, i)).join('') || t().labels.noResults) : t().labels.noResults}</div>
+        ${renderRouteSectionHtml('1. ' + t().labels.departure, rb.dep.queryTarget, rb.dep.notams, 'card-cream', 1)}
+        ${renderRouteSectionHtml('2. ' + t().labels.firs, state.routeFirs || '-', rb.enroute, 'card-green', 2)}
+        ${renderRouteSectionHtml('3. ' + t().labels.destination, rb.dest.queryTarget, rb.dest.notams, 'card-turquoise', 3)}
+        ${renderRouteSectionHtml('4. ' + t().labels.alternate, rb.alt ? rb.alt.queryTarget : '-', rb.alt ? rb.alt.notams : [], 'card-purple', 0)}
       ` : ''}
     `;
     document.getElementById('r-gen').onclick = async () => {
@@ -486,7 +502,8 @@ async function renderPage() {
           <span class="legend-item"><span class="sev-dot sev-CRITICAL"></span> Closure / Restricted</span>
           <span class="legend-item"><span class="sev-dot sev-CAUTION"></span> Navaid / Ash / Radar</span>
           <span class="legend-item"><span class="sev-dot sev-ADVISORY"></span> Obstacle / Bird</span>
-          <span class="legend-item"><span class="sev-dot" style="background:var(--ocean-blue);"></span> SNOWTAM / Airport / FIR</span>
+          <span class="legend-item"><span class="sev-dot" style="background:var(--ocean-blue);"></span> SNOWTAM / Airport</span>
+          <span class="legend-item"><span class="sev-dot" style="background:#55A9D5;"></span> FIR Center</span>
         </div>
         <div id="notam-map-container"></div>
       </div>
