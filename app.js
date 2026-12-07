@@ -36,6 +36,7 @@ const state = {
   firQuery: 'OMAE',
   firResult: null,
   selectedCountry: 'United Arab Emirates',
+  countryQuery: '',
   countryResult: null,
   selectedCategories: new Set(),
   selectedValidities: new Set(['ACTIVE', 'FUTURE']),
@@ -446,36 +447,29 @@ async function renderPage() {
     bindCopyHandlers();
   } else if (state.page === 'country') {
     const countries = listCountries();
-    if (!state.countryResult || state.countryResult.queryTarget !== state.selectedCountry) {
-      state.countryResult = await fetchCountryNotams(state.selectedCountry);
-    }
+    if (!state.countryResult || state.countryResult.queryTarget !== state.selectedCountry) state.countryResult = await fetchCountryNotams(state.selectedCountry);
     const res = state.countryResult;
-    const aps = AIRPORTS.filter((a) => a.country === state.selectedCountry);
-    const firs = FIRS.filter((f) => f.country === state.selectedCountry);
-
+    const aps = AIRPORTS.filter(a => a.country === state.selectedCountry);
+    const firs = FIRS.filter(f => f.country === state.selectedCountry);
+    const matches = countries.filter(x => [x.en,x.fa,x.code].some(v => String(v || '').toLowerCase().includes(state.countryQuery.trim().toLowerCase())));
+    const notams = filterList(res.notams || []);
+    const selected = countries.find(x => x.en === state.selectedCountry);
     root.innerHTML = `
-      <div class="card card-purple">
-        <h3>${t().nav.country}</h3>
-        <div class="chip-row">
-          ${countries.map((c) => `<button class="chip ${c.en === state.selectedCountry ? 'active' : ''} country-chip" data-country="${c.en}">${state.lang === 'fa' ? c.fa : c.en}</button>`).join('')}
-        </div>
-        ${firs.length ? `<div class="chip-row" style="margin-top:10px;">${firs.map((f) => `<button class="chip quick-fir" data-fir="${f.icao}">FIR ${f.icao}</button>`).join('')}</div>` : ''}
-        <div class="chip-row" style="margin-top:8px;">
-          ${aps.map((a) => `<button class="chip quick-icao" data-icao="${a.icao}">${a.icao} (${state.lang === 'fa' ? a.cityFa : a.city})</button>`).join('')}
-        </div>
+      <div class="card card-purple country-search-card"><h3>${t().nav.country}</h3>
+        <div class="search-row"><input id="country-search" class="input" value="${state.countryQuery}" placeholder="${state.lang === 'fa' ? 'جست‌وجوی کشور یا کد کشور...' : 'Search country or code...'}" autocomplete="off"/><span class="country-count ltr-isolated">${countries.length}</span></div>
+        <div id="country-options" class="country-options">${matches.map(x => `<button class="country-option ${x.en === state.selectedCountry ? 'active' : ''} country-chip" data-country="${x.en}"><span>${state.lang === 'fa' ? x.fa : x.en}</span><small>${x.code || ''}</small></button>`).join('') || `<div class="country-no-match">${state.lang === 'fa' ? 'کشوری پیدا نشد' : 'No matching country'}</div>`}</div>
       </div>
-
-      ${res.iranDisconnected ? `<div class="banner banner-iran">${t().iranNotConnected}</div>` : (res.notams || []).map((n, i) => renderNotamCardHtml(n, i + 1)).join('')}
-    `;
-    root.querySelectorAll('.country-chip').forEach((b) => b.onclick = async () => {
-      state.selectedCountry = b.dataset.country;
-      state.countryResult = await fetchCountryNotams(state.selectedCountry);
-      renderPage();
-    });
-    root.querySelectorAll('.quick-icao').forEach((b) => b.onclick = () => openAirport(b.dataset.icao));
-    root.querySelectorAll('.quick-fir').forEach((b) => b.onclick = () => openFir(b.dataset.fir));
-    bindCopyHandlers();
-  } else if (state.page === 'route') {
+      <div class="card card-cream directory-detail-card"><div class="directory-detail-heading"><div><strong>${selected ? (state.lang === 'fa' ? selected.fa : selected.en) : state.selectedCountry}</strong><div class="directory-subtitle">${state.lang === 'fa' ? 'نمای کلی اطلاعات هوانوردی کشور' : 'Country aeronautical information overview'}</div></div><span class="country-code-badge">${selected?.code || ''}</span></div>
+        <div class="country-stat-grid"><div><strong>${aps.length}</strong><small>${state.lang === 'fa' ? 'فرودگاه‌های کاتالوگ' : 'Catalog airports'}</small></div><div><strong>${firs.length}</strong><small>FIR</small></div><div><strong>${(res.notams || []).length}</strong><small>NOTAM</small></div><div><strong>${notams.length}</strong><small>${state.lang === 'fa' ? 'پس از فیلتر' : 'After filters'}</small></div></div>
+        ${firs.length ? `<div class="directory-related"><small>${state.lang === 'fa' ? 'مناطق اطلاعات پرواز' : 'Flight Information Regions'}</small><div class="chip-row">${firs.map(f => `<button class="chip quick-fir" data-fir="${f.icao}">${f.icao} · ${state.lang === 'fa' ? f.nameFa : f.name}</button>`).join('')}</div></div>` : ''}
+        ${aps.length ? `<div class="directory-related"><small>${state.lang === 'fa' ? 'فرودگاه‌های ثبت‌شده' : 'Catalog airports'}</small><div class="chip-row">${aps.map(ap => `<button class="chip quick-icao" data-icao="${ap.icao}">${ap.icao} · ${state.lang === 'fa' ? ap.cityFa : ap.city}</button>`).join('')}</div></div>` : ''}
+      </div>
+      ${res.iranDisconnected ? `<div class="banner banner-iran">${t().iranNotConnected}</div>` : ''}${renderFilterBox(2)}
+      <div class="country-notam-heading"><strong>${state.lang === 'fa' ? 'اطلاعیه‌های هوانوردی کشور' : 'Country NOTAM bulletin'}</strong><span>${notams.length}</span></div>
+      <div>${notams.length ? notams.map((n,i) => renderNotamCardHtml(n,i+3)).join('') : (!res.iranDisconnected ? `<div class="card card-turquoise">${t().labels.noResults}</div>` : '')}</div>`;
+    const bindCountries = () => root.querySelectorAll('.country-chip').forEach(b => b.onclick = async () => { state.selectedCountry=b.dataset.country; state.countryResult=await fetchCountryNotams(state.selectedCountry); state.selectedCategories.clear(); state.selectedValidities=new Set(['ACTIVE','FUTURE']); renderPage(); });
+    document.getElementById('country-search').oninput = e => { state.countryQuery=e.target.value; const q=state.countryQuery.trim().toLowerCase(); const found=countries.filter(x=>[x.en,x.fa,x.code].some(v=>String(v||'').toLowerCase().includes(q))); document.getElementById('country-options').innerHTML=found.map(x=>`<button class="country-option ${x.en===state.selectedCountry?'active':''} country-chip" data-country="${x.en}"><span>${state.lang==='fa'?x.fa:x.en}</span><small>${x.code||''}</small></button>`).join('') || `<div class="country-no-match">${state.lang==='fa'?'کشوری پیدا نشد':'No matching country'}</div>`; bindCountries(); };
+    bindCountries(); root.querySelectorAll('.quick-icao').forEach(b=>b.onclick=()=>openAirport(b.dataset.icao)); root.querySelectorAll('.quick-fir').forEach(b=>b.onclick=()=>openFir(b.dataset.fir)); bindFilterHandlers(); bindCopyHandlers();  } else if (state.page === 'route') {
     const rb = state.routeResult;
     root.innerHTML = `
       <div class="card card-purple">
