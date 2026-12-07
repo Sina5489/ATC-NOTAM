@@ -908,6 +908,17 @@ export const FIRS = [
     "isIran": false
   },
   {
+    "icao": "OBBB",
+    "name": "Bahrain FIR",
+    "nameFa": "منطقه اطلاعات پرواز بحرین",
+    "country": "Bahrain",
+    "countryFa": "بحرین",
+    "region": "Middle East",
+    "lat": 26.2708,
+    "lon": 50.6336,
+    "isIran": false
+  },
+  {
     "icao": "OKAC",
     "name": "Kuwait FIR",
     "nameFa": "منطقه اطلاعات پرواز کویت",
